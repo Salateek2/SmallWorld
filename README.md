@@ -33,3 +33,9 @@ Work in progress. New areas and story are being added.
 | Tab | Open the bag |
 | J | Open the journal |
 | + / - | Zoom in and out |
+
+
+## License
+
+Copyright © 2026 Michal Rabinovich. All rights reserved.
+Third-party assets are used under their own licenses.

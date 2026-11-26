@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cwb6sxl6yp7yl"
-path="res://.godot/imported/island_sketch_guide.png-71c9b4634b1da3fac26c6161e97dc4f1.ctex"
+uid="uid://tixto52ex83m"
+path="res://.godot/imported/cliff_tileset_template.png-bc3a86eccdb0f15f78cc8ca27af601e3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/island_sketch_guide.png"
-dest_files=["res://.godot/imported/island_sketch_guide.png-71c9b4634b1da3fac26c6161e97dc4f1.ctex"]
+source_file="res://design_notes/cliff_tileset_template.png"
+dest_files=["res://.godot/imported/cliff_tileset_template.png-bc3a86eccdb0f15f78cc8ca27af601e3.ctex"]
 
 [params]
 

@@ -7,7 +7,7 @@ Wash ashore, meet the villagers, farm, and uncover what's hiding on the island.
 
 ![SmallWorld gameplay](media/walking2.gif)
 
-<img src="media/cowssheep.gif" width="49%"> <img src="media/sleep.gif" width="49%">
+<img src="media/cows-sheep.gif" width="49%"> <img src="media/sleep.gif" width="49%">
 
 ## Features
 

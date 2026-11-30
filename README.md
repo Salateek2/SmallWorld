@@ -12,8 +12,11 @@ Wash ashore, meet the villagers, farm, and uncover what's hiding on the island.
 ## Features
 
 - A village to explore, with farm animals, a tavern, a town square, and more
-- Farming: dig, plant, and water crops
-- Quests that guide you through the story
+- Farming: dig, plant, and water crops, and level up to unlock new seeds
+- Foraging: pick mushrooms, berries and oranges, and collect seashells on the beach
+- Fishing at the lake
+- Make friends with the villagers through daily chats and gifts
+- Two story chapters of quests, with clues to collect in your journal
 - A day and night cycle with a clock
 - Tools and an inventory hotbar
 - Saves your progress in the browser

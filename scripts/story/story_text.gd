@@ -280,18 +280,31 @@ const TALK := {
 	"tom": [
 		{"if": ["flag:farm_start", "!flag:met_tom"], "say": "tom_hello_farm"},
 		{"if": "quest:wake", "say": "tom_hello"},
+		{"if": "quest:the_mark", "say": "tom_mark"},
+		{"if": "ready:tom_lake", "say": "tom_lake_done"},
 		{"if": ["hearts:tom:2", "!flag:tom_h2"], "say": "tom_h2"},
 	],
-	"pip": [{"if": ["hearts:pip:2", "!flag:pip_h2"], "say": "pip_h2"}],
+	"pip": [
+		{"if": "quest:ask_pip", "say": "pip_secret"},
+		{"if": ["ready:pip_berries", "evening"], "say": "pip_statue"},
+		{"if": "ready:pip_berries", "say": "pip_not_yet"},
+		{"if": ["hearts:pip:2", "!flag:pip_h2"], "say": "pip_h2"},
+	],
 	"hazel": [
 		{"if": "quest:meet_hazel", "say": "hazel_wake"},
 		{"if": "ready:first_plot", "say": "hazel_planted"},
 		{"if": "quest:first_plot", "say": "hazel_plot_waiting"},
 		{"if": "quest:see_hazel", "say": "hazel_seeds"},
+		{"if": "quest:hazel_sack", "say": "hazel_sack"},
+		{"if": "ready:hazel_potatoes", "say": "hazel_sack_done"},
 		{"if": ["hearts:hazel:2", "!flag:hazel_h2"], "say": "hazel_h2"},
 	],
 	"bram": [{"if": ["hearts:bram:2", "!flag:bram_h2"], "say": "bram_h2"}],
-	"lily": [{"if": ["hearts:lily:2", "!flag:lily_h2"], "say": "lily_h2"}],
+	"lily": [
+		{"if": "quest:lily_map", "say": "lily_map"},
+		{"if": "ready:lily_shells", "say": "lily_map_done"},
+		{"if": ["hearts:lily:2", "!flag:lily_h2"], "say": "lily_h2"},
+	],
 	"rosa": [
 		{"if": ["quest:neighbours", "evening", "!flag:rosa_ship"], "say": "rosa_ship"},
 		{"if": ["hearts:rosa:2", "!flag:rosa_h2"], "say": "rosa_h2"},
@@ -314,6 +327,10 @@ const TALK := {
 		{"if": ["hearts:isla:2", "!flag:isla_h2"], "say": "isla_h2"},
 		{"if": ["ready:isla_trust", "evening"], "say": "isla_locket"},
 		{"if": "ready:isla_trust", "say": "isla_tonight"},
+		# Chapter 2 starts with Isla the day after the locket night
+		{"if": ["flag:ch1_done", "!flag:ch2_start", "after:ch1_done:1"], "say": "isla_morning_after"},
+		{"if": ["ready:isla_truth", "evening"], "say": "isla_truth"},
+		{"if": "ready:isla_truth", "say": "isla_truth_tonight"},
 	],
 }
 
@@ -474,6 +491,117 @@ const DIALOGUE := {
 		],
 		"do": ["flag:rosa_ship", "clue:last_ship", "friend:rosa:10"],
 	},
+	# --- Chapter 2: "The Mark" ---
+	# Isla won't talk, so you follow the mark around the village: Tom -> Pip (the statue)
+	# -> Lily (her map) -> Hazel (the seed sack) -> Isla tells the truth -> Tom fishes up
+	# Isla's old locket from the lake.
+	"isla_morning_after": {
+		"lines": [
+			["Isla", "Oh. It's you. About last night, darling... I'd had a little too much of my own cider."],
+			["Isla", "Whatever I said, forget it. That mark means nothing to me. Nothing at all."],
+			["Isla", "...If you're so curious, go bother Old Tom. He's been here longer than the fish."],
+		],
+		"do": ["flag:ch2_start", "quest:the_mark"],
+	},
+	"tom_mark": {
+		"lines": [
+			["Old Tom", "Let's have another look at that locket of yours. Hold it up to the light..."],
+			["Old Tom", "Aye. I know that mark. I've walked past it every day for forty years and never thought twice."],
+			["Old Tom", "It's carved in stone somewhere in the village. Old stone. Older than me, which is saying something."],
+			["Old Tom", "My grandson Pip climbs over every stone on this island. Ask him. Just don't tell him I said he climbs things."],
+		],
+		"do": ["finish:the_mark", "quest:ask_pip"],
+	},
+	"pip_secret": {
+		"lines": [
+			["Pip", "A mark? Like a swirly eye with lines coming out? I KNOW where that is!"],
+			["Pip", "But it's a SECRET secret. Secrets cost berries. Six of them. The red ones off the bushes."],
+			["Pip", "Bring me the berries and come back when it's getting dark. The mark only does the thing in the dark!"],
+		],
+		"do": ["finish:ask_pip", "quest:pip_berries"],
+	},
+	"pip_not_yet": {
+		"lines": [["Pip", "You got the berries! But it has to be getting DARK. Come back this evening, before Grandpa calls me in!"]],
+	},
+	"pip_statue": {
+		"lines": [
+			["Pip", "Berries! Okay okay okay. Come here. Look at the bottom of the statue, round the back."],
+			["Pip", "See? Under all the moss. The swirly eye. Now hold your locket next to it..."],
+			["Pip", "IT'S GLOWING! They're both glowing! I TOLD you it does a thing!"],
+			["Pip", "...Lily draws maps of everything. I bet she's seen more of these. Don't tell Grandpa I was out this late!"],
+		],
+		"do": ["finish:pip_berries", "clue:statue_mark", "friend:pip:20", "quest:lily_map"],
+	},
+	"lily_map": {
+		"lines": [
+			["Lily", "Oh! H-hello. Pip told you about my map? He tells everyone everything."],
+			["Lily", "I'll show you. But the shore part isn't finished. I mark the beaches with shells, so I remember where they are."],
+			["Lily", "Could you... bring me four seashells? From the beach? Only if it's no trouble."],
+		],
+		"do": ["finish:lily_map", "quest:lily_shells"],
+	},
+	"lily_map_done": {
+		"lines": [
+			["Lily", "Four shells! They're perfect. Here, look. This is the whole island."],
+			["Lily", "Every road ends in fog. I walked to the end of each one. You turn around without meaning to, and you're walking home."],
+			["Lily", "And these little marks... I didn't even notice I'd drawn them. The statue. The middle of the lake. And here: Hazel's house."],
+			["Lily", "It's the same mark as your locket, isn't it? ...I'm a little scared. But I'm glad it's you who asked."],
+		],
+		"do": ["finish:lily_shells", "clue:lily_map", "friend:lily:20", "quest:hazel_sack"],
+	},
+	"hazel_sack": {
+		"lines": [
+			["Hazel", "Hmph. A mark on my house? Lily's been drawing on my house?"],
+			["Hazel", "...The seed sack. The one somebody left on my doorstep. There was something stitched on it. I kept the scrap."],
+			["Hazel", "I don't show it to just anyone. Show me you're a real farmer and not a carrot tourist."],
+			["Hazel", "Here, potato seeds. Grow me five good ones. Then we'll talk."],
+		],
+		"do": ["finish:hazel_sack", "seeds:potato:6", "quest:hazel_potatoes"],
+	},
+	"hazel_sack_done": {
+		"lines": [
+			["Hazel", "Five potatoes. Firm. Not a soft one among them. ...Hmph. Fine."],
+			["Hazel", "Here. The scrap from the sack. See the stitching? Same mark as your locket."],
+			["Hazel", "Funny thing. The night the sack turned up, the tavern had just opened. Isla had just arrived."],
+			["Hazel", "I'm not saying anything. I'm just saying. That girl knows more than she lets on, and she likes you. Ask her."],
+		],
+		"do": ["finish:hazel_potatoes", "clue:seed_sack", "friend:hazel:20", "quest:isla_truth"],
+	},
+	"isla_truth_tonight": {"lines": [["Isla", "You've got that look again, darling. Not now. Come by tonight, when it's quiet."]]},
+	"isla_truth": {
+		"lines": [
+			["Isla", "Sit. No cider tonight. ...You've been asking everyone about that mark. The statue, Lily's map, Hazel's sack."],
+			["Isla", "Fine. You win. I had a locket too. Same mark. I followed a light through the fog, just like you did."],
+			["Isla", "I brought a sack of seeds with me. Left it on the first doorstep I found. I thought the island would let me go if I gave it something."],
+			["Isla", "It didn't. So one night I threw my locket into the middle of the lake. It kept... calling. I thought that would stop it."],
+		],
+		"choices": [["Why did you lie to me?", "isla_truth_a"], ["Do you want to leave?", "isla_truth_b"]],
+		"do": ["finish:isla_truth"],
+	},
+	"isla_truth_a": {
+		"lines": [
+			["Isla", "Because you looked at me like I was the only one who might know the way out. And I don't."],
+			["Isla", "...Old Tom fishes the middle of the lake. If anything could find a locket down there, it's that stubborn old man."],
+		],
+		"do": ["clue:isla_past", "friend:isla:20", "quest:tom_lake"],
+	},
+	"isla_truth_b": {
+		"lines": [
+			["Isla", "Leave? I used to want it more than anything. Now I'm not sure I remember what's out there."],
+			["Isla", "But you... you still do. Go ask Tom. He fishes the middle of the lake. If my locket's anywhere, it's down there."],
+		],
+		"do": ["clue:isla_past", "friend:isla:35", "quest:tom_lake"],
+	},
+	"tom_lake_done": {
+		"lines": [
+			["Old Tom", "There you are! Hand me those fish. Best bait for the big ones down deep is their little cousins."],
+			["Old Tom", "Now watch. Cast long, right out to the middle, where I've never once seen the bottom..."],
+			["Old Tom", "Got something! Heaviest catch of my life, and it's no bigger than a coin. Well I'll be..."],
+			["Old Tom", "A locket. Same mark as yours. Look, put them side by side. The marks fit together, like two halves of a key."],
+			["Old Tom", "...And look out there. Past the fog. Is that a light?"],
+		],
+		"do": ["finish:tom_lake", "clue:two_lockets", "friend:tom:20", "flag:ch2_done", "chapter:2"],
+	},
 	# --- Heart events (2 hearts) ---
 	"tom_h2": {
 		"lines": [
@@ -599,6 +727,48 @@ const QUESTS := {
 		"hearts_with": "isla",
 		"amount": 3,
 	},
+	# Chapter 2: "The Mark"
+	"the_mark": {"title": "The Mark", "goal": "Ask Old Tom about the mark on your locket"},
+	"ask_pip": {"title": "Stone and Moss", "goal": "Ask Pip where the mark is carved"},
+	"pip_berries": {
+		"title": "A Secret Secret",
+		"goal": "Bring Pip 6 berries, then see him in the evening",
+		"item": "berry",
+		"amount": 6,
+		"to": "pip",
+	},
+	"lily_map": {"title": "Lily's Map", "goal": "Ask Lily about her map"},
+	"lily_shells": {
+		"title": "The Shore",
+		"goal": "Bring Lily 4 seashells",
+		"item": "shell",
+		"amount": 4,
+		"to": "lily",
+		"reward": {"coins": 30},
+	},
+	"hazel_sack": {"title": "The Seed Sack", "goal": "Ask Hazel about the mark on her house"},
+	"hazel_potatoes": {
+		"title": "Not a Carrot Tourist",
+		"goal": "Grow Hazel 5 potatoes",
+		"item": "potato",
+		"amount": 5,
+		"to": "hazel",
+		"reward": {"coins": 50},
+	},
+	"isla_truth": {
+		"title": "The Last Ship",
+		"goal": "Hearts with Isla, then visit her in the evening",
+		"hearts_with": "isla",
+		"amount": 5,
+	},
+	"tom_lake": {
+		"title": "The Bottom of the Lake",
+		"goal": "Bring Old Tom 5 fish",
+		"item": "fish",
+		"amount": 5,
+		"to": "tom",
+		"reward": {"coins": 80},
+	},
 }
 
 ## Clues for the journal (the "Clues" tab of the inventory).
@@ -607,11 +777,17 @@ const CLUES := {
 	"seeds": {"title": "Hazel's Seeds", "text": "Someone left a sack of seeds on Hazel's doorstep years ago. Nobody knows who. They grow like nothing else on the island."},
 	"last_ship": {"title": "The Last Ship", "text": "Rosa says Isla came on the last ship to reach the island. Nobody remembers when. Or the ship ever leaving."},
 	"isla_locket": {"title": "Isla Knows Something", "text": "Isla went pale when she saw your locket. She says she's never seen the mark before. She's lying."},
+	"statue_mark": {"title": "The Statue", "text": "The same mark is carved at the foot of the plaza statue, under the moss. In the dark, it glows when your locket is near."},
+	"lily_map": {"title": "Lily's Map", "text": "Every road on the island ends in fog, and you turn back without meaning to. Lily drew the mark three times: the statue, the middle of the lake, and Hazel's house."},
+	"seed_sack": {"title": "The Seed Sack", "text": "Hazel kept a scrap of the seed sack. The mark is stitched on it. The sack turned up the night Isla arrived."},
+	"isla_past": {"title": "Isla's Locket", "text": "Isla had a locket with the same mark. She followed a light through the fog, left the seeds for Hazel, and threw her locket into the lake because it kept calling."},
+	"two_lockets": {"title": "Two Halves", "text": "Old Tom fished Isla's locket out of the lake. Side by side, the two marks fit together like halves of a key. And out past the fog, a light."},
 }
 
 ## The big banner at the end of each chapter.
 const CHAPTERS := {
-	"1": "Chapter 1 complete\nThe Locket\n\nTo be continued...",
+	"1": "Chapter 1 complete\nThe Locket",
+	"2": "Chapter 2 complete\nThe Mark\n\nTo be continued...",
 }
 
 ## The intro on New Game: lines of white text on black, one after another.

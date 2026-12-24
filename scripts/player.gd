@@ -10,6 +10,8 @@ extends CharacterBody2D
 ## E at the crate by your door opens the shipping bin (sold overnight).
 ## Fishing: face water, press E to cast, wait for the "!" and press E quickly to reel in.
 ## Foraging: E next to a mushroom, a fruit bush or a seashell picks it (see forage.gd).
+## Mining: E next to a rock in the old mine swings the pickaxe, whatever is in your hand (see mine.gd).
+## Out on the island the pickaxe breaks small rocks and boulders for stone.
 ## Tools always work on the tile in front of the character (left or right, the way it faces).
 ## Mouse wheel or +/- zooms the camera in and out.
 ## Keep walking and you break into a run by yourself (Shift runs straight away).
@@ -20,7 +22,7 @@ extends CharacterBody2D
 ## Walk into water to swim (no tools while swimming).
 
 enum Hair { NONE, BOWL, CURLY, LONG, MOP, SHORT, SPIKEY }
-enum Tool { AXE, HOE, SEEDS, WATER, SWORD, ROD, SPRINKLER }
+enum Tool { AXE, HOE, SEEDS, WATER, SWORD, ROD, SPRINKLER, PICKAXE } # saves store these numbers: new tools go at the end
 
 const Farm := preload("res://scripts/farm.gd")
 const UIStyle := preload("res://scripts/ui_style.gd")
@@ -45,7 +47,7 @@ const FPS := 10.0
 const INVINCIBLE_TIME := 1.0
 const ANIM_FPS := {
 	"attack": 16.0, "axe": 14.0, "dig": 20.0, "water": 8.0, "doing": 16.0,
-	"cast": 15.0, "reel": 16.0, "caught": 12.0,
+	"mine": 16.0, "cast": 15.0, "reel": 16.0, "caught": 12.0,
 }
 
 # animation name -> folder inside Characters/Human
@@ -54,6 +56,7 @@ const ANIMATIONS := {
 	"walk": "WALKING",
 	"run": "RUN",
 	"axe": "AXE",
+	"mine": "MINING",
 	"attack": "ATTACK",
 	"hurt": "HURT",
 	"death": "DEATH",
@@ -66,24 +69,26 @@ const ANIMATIONS := {
 	"caught": "CAUGHT",
 	"sit": "SITTING", # made by tools/make_sitting.py
 }
-const ONE_SHOT := ["axe", "attack", "hurt", "death", "dig", "water", "doing", "cast", "reel", "caught"]
+const ONE_SHOT := ["axe", "mine", "attack", "hurt", "death", "dig", "water", "doing", "cast", "reel", "caught"]
 
 const UI_DIR := "res://assets/Sunnyside_World_Assets/UI/"
 const TOOL_NAMES := {
 	Tool.AXE: "Axe", Tool.HOE: "Hoe", Tool.SEEDS: "Seeds", Tool.WATER: "Watering can",
 	Tool.SWORD: "Sword", Tool.ROD: "Fishing rod", Tool.SPRINKLER: "Sprinkler",
+	Tool.PICKAXE: "Pickaxe",
 }
 const TOOL_HINTS := { # what the label over the hotbar says about the tool in your hand
 	Tool.AXE: "chops pine trees", Tool.HOE: "digs soil for seeds", Tool.WATER: "crops grow in wet soil",
 	Tool.SWORD: "slashes flowers and bushes", Tool.ROD: "cast into water, press E on the !",
+	Tool.PICKAXE: "breaks rocks",
 }
 const TOOL_ICONS := {
 	Tool.AXE: "axe.png", Tool.HOE: "shovel.png", Tool.WATER: "water.png", Tool.SWORD: "sword.png",
-	Tool.ROD: "rod.png",
+	Tool.ROD: "rod.png", Tool.PICKAXE: "pickaxe.png",
 }
 const TOOL_ANIMS := {
 	Tool.AXE: "axe", Tool.HOE: "dig", Tool.SEEDS: "doing", Tool.WATER: "water", Tool.SWORD: "attack",
-	Tool.ROD: "cast", Tool.SPRINKLER: "doing",
+	Tool.ROD: "cast", Tool.SPRINKLER: "doing", Tool.PICKAXE: "mine",
 }
 
 # Fishing
@@ -95,7 +100,8 @@ const ALERT_ICON := "res://assets/Sunnyside_World_Assets/UI/expression_alerted.p
 # mirrored when facing left. Any of these spots being water is enough to fish.
 const CAST_SPOTS: Array[Vector2] = [Vector2(28, 26), Vector2(20, 20), Vector2(32, 16), Vector2(24, 32)]
 # Frame where the tool touches the ground / target: the effect happens there, not at the end
-const IMPACT_FRAME := {"dig": 4, "water": 2, "doing": 4, "attack": 5, "axe": 6}
+const IMPACT_FRAME := {"dig": 4, "water": 2, "doing": 4, "attack": 5, "axe": 6, "mine": 6}
+const ROCK_DUST := Color(0.62, 0.68, 0.78)
 
 const HAIR_PREFIX := {
 	Hair.BOWL: "bowlhair", Hair.CURLY: "curlyhair", Hair.LONG: "longhair",
@@ -119,6 +125,7 @@ const TOOL_SOURCES := { # where to get tools you don't have
 	Tool.HOE: "Hazel might lend you one", Tool.SEEDS: "Hazel might have some",
 	Tool.WATER: "Hazel might lend you one", Tool.ROD: "Old Tom fishes by the lake",
 	Tool.SWORD: "buy one from Gus", Tool.SPRINKLER: "Gus makes them",
+	Tool.PICKAXE: "Gus makes them",
 }
 
 var _layers: Array[AnimatedSprite2D] = []
@@ -254,6 +261,16 @@ func _physics_process(delta: float) -> void:
 			_open_menu("res://scripts/shipping_menu.gd")
 		elif world.has_node("Ranch") and world.get_node("Ranch").interact(self):
 			pass # fed the animals or milked a cow
+		elif not _mine_look().is_empty():
+			_open_menu("res://scripts/story/dialogue_box.gd", {"dialogue_key": Story.dialogue_for(_mine_look()["id"])})
+		elif _rock_in_reach().x >= 0:
+			if owned_tools.has(Tool.PICKAXE):
+				if tool != Tool.PICKAXE:
+					_select_tool(Tool.PICKAXE)
+				_face(_mine().rock_position(_rock_in_reach()).x - global_position.x)
+				_start_action("mine")
+			else:
+				notify("You need a pickaxe - %s" % TOOL_SOURCES[Tool.PICKAXE])
 		elif not forage_in_reach().is_empty():
 			_forage_target = forage_in_reach()
 			_start_action("doing") # bare hands: no tool needed
@@ -324,7 +341,8 @@ func use_target() -> Dictionary:
 			return {"text": "Sit", "at": seat["position"]}
 	var npc := _npc_in_reach()
 	if npc:
-		return {"text": "Shop" if npc.shop != "" else "Talk", "at": npc.global_position}
+		var sells: bool = npc.shop != "" and Story.dialogue_for(npc.npc_id) == ""
+		return {"text": "Shop" if sells else "Talk", "at": npc.global_position}
 	if world.has_method("is_near_bed") and world.is_near_bed(global_position):
 		return {"text": "Sleep", "at": global_position}
 	if world.has_node("ShippingBin") and world.get_node("ShippingBin").is_near(global_position):
@@ -333,6 +351,11 @@ func use_target() -> Dictionary:
 		var ranch_target: Dictionary = world.get_node("Ranch").interact_target(self)
 		if not ranch_target.is_empty():
 			return ranch_target
+	var look := _mine_look()
+	if not look.is_empty():
+		return look
+	if _rock_in_reach().x >= 0:
+		return {"text": "Mine", "at": _mine().rock_position(_rock_in_reach())}
 	var wild := forage_in_reach()
 	if not wild.is_empty():
 		return wild
@@ -390,13 +413,11 @@ func _update_guide() -> void:
 		if Story.has_news(npc.npc_id) and (target == null or global_position.distance_to(npc.global_position)
 				< global_position.distance_to(target.global_position)):
 			target = npc
-	if target == null:
+	var place: Dictionary = world.story_place()
+	if target == null and place.is_empty():
 		return
-	var hall: Rect2i = world.hall_rect()
-	var at := target.global_position
-	var we_are_inside := hall.has_point(farm.cell_at(global_position))
-	if hall.has_point(farm.cell_at(at)) != we_are_inside:
-		at = world.cell_to_world(world._hall_door() if we_are_inside else world._tavern_door())
+	# (someone inside the tavern, or down the mine: the arrow points to the door)
+	var at: Vector2 = world.way_to(global_position, target.global_position if target else place["at"])
 	# Where that is on the screen; nothing to show if you can already see them
 	var screen_size := get_viewport().get_visible_rect().size
 	var on_screen: Vector2 = get_viewport().get_canvas_transform() * at
@@ -410,7 +431,7 @@ func _update_guide() -> void:
 	var bob := sin(Time.get_ticks_msec() / 180.0) * 4.0
 	_guide.position = (center + direction * (reach + bob)).round()
 	_guide_arrow.rotation = direction.angle() + PI / 2.0 # the art points up
-	_guide_name.text = target.display_name
+	_guide_name.text = target.display_name if target else place["name"]
 	_guide.visible = true
 
 
@@ -516,6 +537,8 @@ func _apply_tool(anim: String) -> void:
 	match anim:
 		"axe":
 			_chop()
+		"mine":
+			_swing_pickaxe()
 		"dig":
 			Juice.sound("dig")
 			for p in _aim_points(Tool.HOE):
@@ -588,6 +611,42 @@ func _chop() -> void:
 		Juice.puff(target, Juice.WOOD, 8)
 		Juice.shake(2.5)
 		Juice.sound("fell")
+
+
+# --- Mining -------------------------------------------------------------------
+
+func _mine() -> Node:
+	return get_parent().get_node_or_null("Mine")
+
+
+## The rock in the mine you could hit from here (its cell), or (-1, -1).
+func _rock_in_reach() -> Vector2i:
+	return _mine().rock_near(global_position, _facing) if _mine() else Vector2i(-1, -1)
+
+
+## The stone door or the wall of names, if you're standing at it.
+func _mine_look() -> Dictionary:
+	return _mine().look_target(global_position) if _mine() else {}
+
+
+func _swing_pickaxe() -> void:
+	var world := get_parent()
+	var target := global_position + Vector2(_facing * 14.0, 4.0)
+	var result := 0 # like ChopResult: 1 = hit, 2 = broken
+	var rock := _rock_in_reach()
+	if rock.x >= 0:
+		target = _mine().rock_position(rock)
+		result = 2 if _mine().hit(rock, upgrades.has(Tool.PICKAXE)) else 1
+	elif world.has_method("try_mine"):
+		result = world.try_mine(target)
+	if result == 1:
+		Juice.puff(target, ROCK_DUST, 6)
+		Juice.shake(0.8)
+		Juice.sound("chop", randf_range(1.5, 1.7))
+	elif result == 2:
+		Juice.puff(target, ROCK_DUST, 18, 45.0)
+		Juice.shake(2.0)
+		Juice.sound("fell", 1.4)
 
 
 func _harvest_or_plant() -> void:
@@ -880,11 +939,11 @@ func _talk_to(npc: Node2D) -> void:
 		npc.react() # a little bounce: they noticed you
 	Juice.sound("talk", 1.0, 4.0)
 	Story.talk_to(npc.npc_id) # the first chat of the day makes you closer
-	if npc.shop != "":
+	var key := Story.dialogue_for(npc.npc_id)
+	if npc.shop != "" and key == "": # (story news comes before business)
 		_hold(npc)
 		_open_menu(npc.shop) # e.g. Gus's smithy
 		return
-	var key := Story.dialogue_for(npc.npc_id)
 	if key == "":
 		return
 	_hold(npc)
@@ -1456,6 +1515,8 @@ func _update_hotbar() -> void:
 			_tool_label.text = "%s seeds x%d" % [seed_type.capitalize(), seed_count]
 	elif tool == Tool.SPRINKLER:
 		_tool_label.text = "Sprinkler x%d  (waters the 8 tiles around it)" % sprinklers
+	elif tool == Tool.PICKAXE and upgrades.has(tool):
+		_tool_label.text = "Copper pickaxe  (breaks rocks twice as fast)"
 	elif upgrades.has(tool):
 		_tool_label.text = "Copper %s  (3 tiles)" % TOOL_NAMES[tool].to_lower()
 	else:

@@ -12,6 +12,7 @@ extends Node2D
 
 const CROPS_DIR := "res://assets/Sunnyside_World_Assets/Elements/Crops/"
 const FORAGE_DIR := "res://assets/forage/" # made by tools/make_forage.py
+const MINE_DIR := "res://assets/mine/" # made by tools/make_mine.py
 const SPRINKLER_ICON := "res://assets/farm/sprinkler.png" # made by tools/make_sprinkler.py
 ## Crops the player can plant, in hotbar/shop order (the order you unlock them in)
 const CROP_TYPES: Array[String] = ["carrot", "wheat", "radish", "potato", "parsnip", "cabbage",
@@ -43,6 +44,11 @@ const OTHER_ITEMS := {
 	"berry": {"sell": 4, "xp": 1, "icon": FORAGE_DIR + "berry.png"},
 	"orange": {"sell": 5, "xp": 1, "icon": FORAGE_DIR + "orange.png"},
 	"shell": {"sell": 14, "xp": 1, "icon": FORAGE_DIR + "shell.png"},
+	# from the mine (see mine.gd); digging isn't farming, so no XP
+	"stone": {"sell": 2, "xp": 0, "icon": MINE_DIR + "stone.png"},
+	"coal": {"sell": 8, "xp": 0, "icon": MINE_DIR + "coal.png"},
+	"copper": {"sell": 15, "xp": 0, "icon": MINE_DIR + "copper.png"},
+	"shard": {"sell": 28, "xp": 0, "icon": MINE_DIR + "shard.png"},
 }
 ## Total XP needed to reach each farming level: LEVEL_XP[0] is level 1, [1] is level 2...
 const LEVEL_XP: Array[int] = [0, 30, 100, 220, 400, 650, 1000, 1500, 2200, 3000]

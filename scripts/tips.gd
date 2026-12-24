@@ -18,6 +18,7 @@ const TIPS := [
 	["grow", "Crops only grow in wet (dark) soil. Face one to see\nhow long it needs. Soil dries after a few hours."],
 	["bag", "Press I (or Tab) to open your bag.\nPress J for your journal: people, clues and quests."],
 	["forage", "Mushrooms, fruit bushes and seashells can be picked\nwith E. They come back after a few days."],
+	["mine", "Rocks in the mine are full of ore. Face one and press E\nto swing your pickaxe. They're back after a few days."],
 	["friends", "Chat with people every day and bring them\npresents to become friends."],
 	["night", "It's getting late! Sleep in your bed to start\na new day. The game saves every morning."],
 ]
@@ -85,6 +86,8 @@ func _ready_to_show(id: String) -> bool:
 			return player.wood > 0 or not player.crops.is_empty()
 		"forage":
 			return not player.forage_in_reach().is_empty()
+		"mine":
+			return player.owned_tools.has(player.Tool.PICKAXE) and player.get_parent().get("_in_mine") == true
 		"friends":
 			return not Story.friendship.is_empty()
 		"night":

@@ -17,6 +17,7 @@ const KEYS := {
 	"tool_5": [KEY_5, KEY_KP_5],
 	"tool_6": [KEY_6, KEY_KP_6],
 	"tool_7": [KEY_7, KEY_KP_7],
+	"tool_8": [KEY_8, KEY_KP_8],
 	"next_tool": [KEY_Q],
 	"inventory": [KEY_I, KEY_TAB],
 	"journal": [KEY_J],

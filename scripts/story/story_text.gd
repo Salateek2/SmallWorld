@@ -9,8 +9,9 @@ extends RefCounted
 ##     "done:id"      the quest was finished       (no "if")     always
 ##     "hearts:npc:2" at least 2 hearts with them
 ##     "day:7"        day 7 or later              "evening"     5 PM or later
+##     "tool:pickaxe" you have that tool
 ##     "after:id:1"   at least 1 day since that flag was set / that quest was finished
-## DIALOGUE: lines are [speaker, text]. "do" runs after the last line:
+## DIALOGUE: lines are [speaker, text] (speaker "" = no name tag, just what you see). "do" runs after the last line:
 ##     "flag:name"    set a story flag
 ##     "quest:id"     start a quest                "finish:id"   hand in a quest (takes items, gives reward)
 ##     "friend:npc:30"  30 friendship points (negative takes some away)
@@ -96,15 +97,15 @@ const ABOUT := {
 
 ## Presents: what each villager loves, likes and can't stand (everything else is fine).
 ## Items: carrot, wheat, potato, cabbage, sunflower, pumpkin, fish, egg, milk, wood,
-## and the foraged ones: mushroom, berry, orange, shell.
+## the foraged ones: mushroom, berry, orange, shell, and from the mine: stone, coal, copper, shard.
 const GIFTS := {
-	"isla": {"love": ["milk", "pumpkin"], "like": ["egg", "sunflower", "fish", "orange"], "dislike": ["wood", "wheat", "mushroom"]},
+	"isla": {"love": ["milk", "pumpkin"], "like": ["egg", "sunflower", "fish", "orange", "copper", "shard"], "dislike": ["wood", "wheat", "mushroom", "stone", "coal"]},
 	"tom": {"love": ["fish"], "like": ["egg", "potato", "mushroom"], "dislike": ["sunflower"]},
-	"pip": {"love": ["sunflower", "pumpkin", "berry"], "like": ["carrot", "egg", "orange", "shell"], "dislike": ["cabbage"]},
-	"hazel": {"love": ["carrot", "milk"], "like": ["potato", "wheat", "mushroom"], "dislike": ["fish", "shell"]},
-	"bram": {"love": ["egg", "mushroom"], "like": ["potato", "wheat", "milk", "berry"], "dislike": ["wood"]},
-	"lily": {"love": ["sunflower", "shell"], "like": ["cabbage", "carrot", "berry"], "dislike": ["fish"]},
-	"rosa": {"love": ["pumpkin", "milk"], "like": ["egg", "wheat", "orange", "shell"], "dislike": ["wood"]},
+	"pip": {"love": ["sunflower", "pumpkin", "berry"], "like": ["carrot", "egg", "orange", "shell", "stone", "shard"], "dislike": ["cabbage"]},
+	"hazel": {"love": ["carrot", "milk"], "like": ["potato", "wheat", "mushroom"], "dislike": ["fish", "shell", "stone"]},
+	"bram": {"love": ["egg", "mushroom"], "like": ["potato", "wheat", "milk", "berry", "coal"], "dislike": ["wood"]},
+	"lily": {"love": ["sunflower", "shell"], "like": ["cabbage", "carrot", "berry", "shard"], "dislike": ["fish", "coal"]},
+	"rosa": {"love": ["pumpkin", "milk"], "like": ["egg", "wheat", "orange", "shell", "shard"], "dislike": ["wood", "stone", "coal"]},
 }
 
 ## What they say when you offer a present (before you pick one)
@@ -291,6 +292,9 @@ const TALK := {
 		{"if": ["hearts:pip:2", "!flag:pip_h2"], "say": "pip_h2"},
 	],
 	"hazel": [
+		{"if": "quest:empty_house", "say": "hazel_keeper"},
+		{"if": ["quest:hazel_promise", "after:empty_house:1"], "say": "hazel_box"},
+		{"if": "quest:hazel_promise", "say": "hazel_not_yet"},
 		{"if": "quest:meet_hazel", "say": "hazel_wake"},
 		{"if": "ready:first_plot", "say": "hazel_planted"},
 		{"if": "quest:first_plot", "say": "hazel_plot_waiting"},
@@ -306,6 +310,8 @@ const TALK := {
 		{"if": ["hearts:lily:2", "!flag:lily_h2"], "say": "lily_h2"},
 	],
 	"rosa": [
+		{"if": ["quest:rosa_names", "evening"], "say": "rosa_remembers"},
+		{"if": "quest:rosa_names", "say": "rosa_tonight"},
 		{"if": ["quest:neighbours", "evening", "!flag:rosa_ship"], "say": "rosa_ship"},
 		{"if": ["hearts:rosa:2", "!flag:rosa_h2"], "say": "rosa_h2"},
 	],
@@ -331,6 +337,27 @@ const TALK := {
 		{"if": ["flag:ch1_done", "!flag:ch2_start", "after:ch1_done:1"], "say": "isla_morning_after"},
 		{"if": ["ready:isla_truth", "evening"], "say": "isla_truth"},
 		{"if": "ready:isla_truth", "say": "isla_truth_tonight"},
+		# Chapter 3 starts with Isla the day after Tom finds her locket
+		{"if": ["flag:ch2_done", "!flag:ch3_start", "after:ch2_done:1"], "say": "isla_two_lockets"},
+		{"if": ["quest:the_signal", "evening"], "say": "isla_signal"},
+		{"if": "quest:the_signal", "say": "isla_signal_tonight"},
+	],
+	# Gus opens his shop when he has nothing to say
+	"gus": [
+		{"if": ["quest:ask_gus", "tool:pickaxe"], "say": "gus_has_pickaxe"},
+		{"if": "quest:ask_gus", "say": "gus_pickaxe"},
+		{"if": "ready:gus_handle", "say": "gus_handle_done"},
+		{"if": "ready:gus_copper", "say": "gus_lantern"},
+		{"if": "ready:gus_shards", "say": "gus_lens"},
+	],
+	# Things to look at in the old mine (see mine.gd)
+	"mine_door": [
+		{"if": "quest:the_door", "say": "door_opens"},
+		{"say": "door_shut"},
+	],
+	"mine_wall": [
+		{"if": "quest:read_wall", "say": "wall_names"},
+		{"say": "wall_again"},
 	],
 }
 
@@ -602,6 +629,164 @@ const DIALOGUE := {
 		],
 		"do": ["finish:tom_lake", "clue:two_lockets", "friend:tom:20", "flag:ch2_done", "chapter:2"],
 	},
+	# --- Chapter 3: "The Keeper" ---
+	# The two lockets are a key: Isla -> Gus (a pickaxe, then a lantern) -> the stone door in
+	# the old mine -> the wall of names -> Rosa remembers the Keeper -> Hazel remembers whose
+	# house you live in -> Gus makes a lens from shards -> you and Isla answer the light.
+	"isla_two_lockets": {
+		"lines": [
+			["Isla", "Tom gave me my locket back. I put it in a drawer. Then in a box, in the drawer. It hummed all night, darling. ALL night."],
+			["Isla", "Hold yours up a moment. ...See? They pull. Both of them, the same way. North, past the pines."],
+			["Isla", "There's an old mine up there, in the cliff where the road ends. Nobody's worked it in years. Nobody remembers why."],
+			["Isla", "Here. Take mine. If I keep it, I'll only throw it in the lake again. And see Gus before you go. You can't dig with your charm."],
+		],
+		"do": ["flag:ch3_start", "quest:ask_gus"],
+	},
+	"gus_pickaxe": {
+		"lines": [
+			["Gus", "The old mine? Huh. Been working on a pickaxe for that place. Six years now."],
+			["Gus", "Head's been done for ages. Good steel. It's the handle. Every one I make, I put it down somewhere and forget I made it."],
+			["Gus", "Bring me eight wood and stand right there while I do it. Don't let me wander off."],
+		],
+		"do": ["finish:ask_gus", "quest:gus_handle"],
+	},
+	"gus_has_pickaxe": {
+		"lines": [
+			["Gus", "The old mine? You've got my pickaxe already. Took me six years to finish, that one. Kept forgetting I'd started."],
+			["Gus", "It gets dark down there. Properly dark. Bring me six copper and I'll make you a lantern worth carrying."],
+			["Gus", "Look for the rocks with orange in them."],
+		],
+		"do": ["finish:ask_gus", "quest:gus_copper"],
+	},
+	"gus_handle_done": {
+		"lines": [
+			["Gus", "Good wood. Straight. Hold this end. ...There. Done. Ha! Six years, and it took a minute."],
+			["Gus", "She's yours. The way in is at the end of the north road, in the cliff by the pines."],
+			["Gus", "It gets dark down there. Properly dark. Bring me six copper and I'll make you a lantern worth carrying. Look for the rocks with orange in them."],
+		],
+		"do": ["finish:gus_handle", "tool:pickaxe", "quest:gus_copper"],
+	},
+	"gus_lantern": {
+		"lines": [
+			["Gus", "Six copper. That'll do it. Mind your eyes."],
+			["Gus", "There. One lantern. You'll see twice as far with that."],
+			["Gus", "Listen. At the back of the mine there's a door. Stone. No handle, no hinges. I hit it with a hammer once and the HAMMER broke."],
+			["Gus", "It's got a mark on it. Like a swirly eye. ...Why are you looking at me like that?"],
+		],
+		"do": ["finish:gus_copper", "flag:lantern", "quest:the_door"],
+	},
+	"door_shut": {
+		"lines": [
+			["", "A stone door, with no handle and no hinges. The mark from your locket is carved into it, and it's glowing."],
+			["", "You push. It doesn't move at all."],
+		],
+	},
+	"door_opens": {
+		"lines": [
+			["", "The mark on the door is split down the middle. Two halves, each as big as a locket."],
+			["", "You hold up yours, and then Isla's. They jump out of your hands and click into the stone."],
+			["", "Somewhere deep in the hill, something very old lets out its breath."],
+			["", "The lockets drop back into your palm, warm. The door is gone, as if it had only been waiting to be asked."],
+		],
+		"do": ["finish:the_door", "flag:door_open", "clue:mine_door", "quest:read_wall"],
+	},
+	"wall_names": {
+		"lines": [
+			["", "Names, cut into the rock. Row after row of them, and the mark above them all."],
+			["", "You know these names. Tom. Hazel. Bram. Rosa. Gus. Lily. Somebody carved everyone in Willowbrook, in the order they came."],
+			["", "Isla's is second to last."],
+			["", "The last one is yours. There's moss in the letters. It has been here for years."],
+			["", "And at the bottom, very small: \"All safe. All here. I'll keep the lamp lit. - The Keeper\""],
+		],
+		"do": ["finish:read_wall", "clue:names", "quest:rosa_names"],
+	},
+	"wall_again": {
+		"lines": [["", "The names of everyone in Willowbrook, in the order they came. The last one is still yours."]],
+	},
+	"rosa_tonight": {
+		"lines": [["Rosa", "A wall with ALL our names on it? Not here, dear, people are listening! Usually me. Come to the tavern this evening."]],
+	},
+	"rosa_remembers": {
+		"lines": [
+			["Rosa", "Say it again, dear. Slowly. \"I'll keep the lamp lit.\""],
+			["Rosa", "...Oh. Oh, I know that. Somebody used to say that to me. Every evening, walking past my flowers with an oil can."],
+			["Rosa", "The Keeper. We called them the Keeper. They lit the big lamp, out past the point, so the boats could find us."],
+			["Rosa", "I know everything about everyone, dear. How could I forget a whole person?"],
+		],
+		"choices": [["We'll remember them together.", "rosa_remembers_a"], ["Where did the Keeper live?", "rosa_remembers_b"]],
+		"do": ["finish:rosa_names", "clue:the_keeper"],
+	},
+	"rosa_remembers_a": {
+		"lines": [
+			["Rosa", "You're a dear. You really are. I'm going to write it on my hand, so I can't lose it again."],
+			["Rosa", "Ask Hazel. She was always at the Keeper's door with a basket of something. She'll say she wasn't. She was."],
+		],
+		"do": ["friend:rosa:30", "quest:empty_house"],
+	},
+	"rosa_remembers_b": {
+		"lines": [
+			["Rosa", "Where did they... I can see the door. I can see Hazel standing at it, with a basket of carrots. But I can't see WHERE."],
+			["Rosa", "Ask Hazel. She'll grumble. Let her grumble, and then ask again."],
+		],
+		"do": ["friend:rosa:15", "quest:empty_house"],
+	},
+	"hazel_keeper": {
+		"lines": [
+			["Hazel", "The Keeper? Never heard of any... Hmph. Hm."],
+			["Hazel", "Carrots. I took them carrots, every week. They never once ate them. Said they were saving them for somebody."],
+			["Hazel", "...That's why I kept the roof mended. Swept the step. An empty house, all those years, and I never asked myself why I bothered."],
+			["Hazel", "It's your house, youngster. The Keeper's house is YOUR house."],
+			["Hazel", "I promised them something. It's right on the edge of my tongue. Come back tomorrow. Things come to me when I'm digging."],
+		],
+		"do": ["finish:empty_house", "clue:keepers_house", "friend:hazel:20", "quest:hazel_promise"],
+	},
+	"hazel_not_yet": {"lines": [["Hazel", "Tomorrow, I said. You can't pull a carrot up faster by shouting at it."]]},
+	"hazel_box": {
+		"lines": [
+			["Hazel", "Got it. Four in the morning, sat straight up in bed. I'd buried it under my own cabbages."],
+			["Hazel", "Here. A lamp frame. Brass. The Keeper gave it to me and said: \"Somebody will wash up one day with my locket. Give them this.\""],
+			["Hazel", "And then they walked off into the fog to light the big lamp. And I went home and forgot."],
+			["Hazel", "The glass is gone. Take it to Gus. If he can't fix it, hit him with it."],
+		],
+		"do": ["finish:hazel_promise", "clue:lamp_frame", "quest:gus_shards"],
+	},
+	"gus_lens": {
+		"lines": [
+			["Gus", "Eight shards. Look at them go. They're brighter than when you came in the door."],
+			["Gus", "Glass won't do for this frame, see. It wants something that already has the light in it. Hold still..."],
+			["Gus", "There. Never made anything like that before. ...Or I have. My hands knew how."],
+			["Gus", "Point it at the fog after dark. And don't go on your own. Take Isla. She pretends she isn't worried."],
+		],
+		"do": ["finish:gus_shards", "quest:the_signal"],
+	},
+	"isla_signal_tonight": {"lines": [["Isla", "Is that a lamp? With MY locket's mark on it? ...Tonight, darling. When it's dark. I'll close early. I never close early."]]},
+	"isla_signal": {
+		"lines": [
+			["Isla", "Right. Bar's closed. Everybody out. ...You, not you. You bring the lamp."],
+			["", "You walk down to the water together. The fog is thick and very quiet. Isla isn't making any jokes."],
+			["Isla", "If somebody's out there, they lit that light for me once. And I threw it in a lake."],
+		],
+		"choices": [["We'll light it together.", "isla_signal_a"], ["They'll be glad you're here.", "isla_signal_b"]],
+		"do": ["finish:the_signal"],
+	},
+	"isla_signal_a": {
+		"lines": [
+			["Isla", "Together. ...Fine. But if this summons a sea monster, I'm billing you."],
+			["", "Two hands on the lamp. The shards wake up, one after another, and a long blue beam goes out into the fog."],
+			["", "Nothing. Then, far away, a light. It goes dark. It comes back. Dark. Light. Dark. Light."],
+			["Isla", "That's not a lamp burning, darling. That's somebody ANSWERING."],
+		],
+		"do": ["clue:the_answer", "friend:isla:40", "flag:signal_together", "flag:ch3_done", "chapter:3"],
+	},
+	"isla_signal_b": {
+		"lines": [
+			["Isla", "You don't know that. ...But it's a nice thing to say. I'll knock one coin off your tab."],
+			["", "You lift the lamp. The shards wake up, one after another, and a long blue beam goes out into the fog."],
+			["", "Nothing. Then, far away, a light. It goes dark. It comes back. Dark. Light. Dark. Light."],
+			["Isla", "That's not a lamp burning, darling. That's somebody ANSWERING."],
+		],
+		"do": ["clue:the_answer", "friend:isla:30", "flag:ch3_done", "chapter:3"],
+	},
 	# --- Heart events (2 hearts) ---
 	"tom_h2": {
 		"lines": [
@@ -769,6 +954,39 @@ const QUESTS := {
 		"to": "tom",
 		"reward": {"coins": 80},
 	},
+	# Chapter 3: "The Keeper" ("place": "mine" = the arrow leads you to the mine until you have enough)
+	"ask_gus": {"title": "Under the Hill", "goal": "Ask Gus about the old mine"},
+	"gus_handle": {
+		"title": "Six Years in the Making",
+		"goal": "Bring Gus 8 wood",
+		"item": "wood",
+		"amount": 8,
+		"to": "gus",
+	},
+	"gus_copper": {
+		"title": "Properly Dark",
+		"goal": "Dig up 6 copper in the old mine for Gus",
+		"item": "copper",
+		"amount": 6,
+		"to": "gus",
+		"place": "mine",
+		"reward": {"coins": 80},
+	},
+	"the_door": {"title": "No Handle, No Hinges", "goal": "Find the stone door at the back of the old mine", "place": "mine"},
+	"read_wall": {"title": "The Deep", "goal": "See what's behind the stone door", "place": "mine"},
+	"rosa_names": {"title": "All Safe, All Here", "goal": "Tell Rosa about the names in the evening"},
+	"empty_house": {"title": "The Empty House", "goal": "Ask Hazel about the Keeper"},
+	"hazel_promise": {"title": "Hazel's Promise", "goal": "Visit Hazel again tomorrow"},
+	"gus_shards": {
+		"title": "The Lamp",
+		"goal": "Bring Gus 8 shards from the Deep",
+		"item": "shard",
+		"amount": 8,
+		"to": "gus",
+		"place": "mine",
+		"reward": {"coins": 120},
+	},
+	"the_signal": {"title": "The Signal", "goal": "Take the lamp to Isla in the evening"},
 }
 
 ## Clues for the journal (the "Clues" tab of the inventory).
@@ -782,12 +1000,19 @@ const CLUES := {
 	"seed_sack": {"title": "The Seed Sack", "text": "Hazel kept a scrap of the seed sack. The mark is stitched on it. The sack turned up the night Isla arrived."},
 	"isla_past": {"title": "Isla's Locket", "text": "Isla had a locket with the same mark. She followed a light through the fog, left the seeds for Hazel, and threw her locket into the lake because it kept calling."},
 	"two_lockets": {"title": "Two Halves", "text": "Old Tom fished Isla's locket out of the lake. Side by side, the two marks fit together like halves of a key. And out past the fog, a light."},
+	"mine_door": {"title": "The Stone Door", "text": "The door at the back of the old mine opened for the two lockets. Somebody made them to be its key."},
+	"names": {"title": "The Wall of Names", "text": "Everyone in Willowbrook is carved in the Deep, in the order they came. Your name is the last one, and it was there years before you were."},
+	"the_keeper": {"title": "The Keeper", "text": "Rosa remembers somebody who lit a big lamp past the point, so boats could find the island. The whole village forgot them."},
+	"keepers_house": {"title": "Your House", "text": "The empty farmhouse was the Keeper's. Hazel looked after it for years without knowing why."},
+	"lamp_frame": {"title": "The Brass Lamp", "text": "The Keeper left it with Hazel, for \"somebody who washes up with my locket\". Then they walked into the fog."},
+	"the_answer": {"title": "The Answer", "text": "You shone the lamp into the fog, and the light out there blinked back. Somebody is still keeping it lit."},
 }
 
 ## The big banner at the end of each chapter.
 const CHAPTERS := {
 	"1": "Chapter 1 complete\nThe Locket",
-	"2": "Chapter 2 complete\nThe Mark\n\nTo be continued...",
+	"2": "Chapter 2 complete\nThe Mark",
+	"3": "Chapter 3 complete\nThe Keeper\n\nTo be continued...",
 }
 
 ## The intro on New Game: lines of white text on black, one after another.

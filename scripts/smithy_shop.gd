@@ -13,8 +13,9 @@ const DARK_TEXT := Color(0.24, 0.16, 0.12)
 const SOFT_TEXT := Color(0.42, 0.3, 0.24)
 const CREAM := Color(1.0, 0.94, 0.82)
 
-## What Gus makes. One of:  tool = the player's Tool it gives (-1 = not ready yet),
+## What Gus makes. One of:  tool = the player's Tool it gives ,
 ## upgrade = the Tool it turns into copper (reaches 3 tiles), sprinkler = one more sprinkler.
+## needs = ore to hand over as well as the coins. unless = not for sale while this story condition holds.
 ## level = farming level needed (1 if left out).
 const WARES := [
 	{"name": "Copper Hoe", "icon": "shovel.png", "price": 150, "upgrade": 1, "level": 2, # Tool.HOE
@@ -25,8 +26,12 @@ const WARES := [
 		"text": "Waters the 8 tiles around it every morning. Pick it on your tool bar to place."},
 	{"name": "Iron Sword", "icon": "sword.png", "price": 60, "tool": 4, # Tool.SWORD
 		"text": "Slashes bushes and flowers, and keeps goblins at bay."},
-	{"name": "Pickaxe", "icon": "pickaxe.png", "price": 0, "tool": -1,
-		"text": "For the old mine... Gus is still working on it."},
+	{"name": "Pickaxe", "icon": "pickaxe.png", "price": 120, "tool": 7, "level": 3, # Tool.PICKAXE
+		"unless": "quest:gus_handle", # he's making you one
+		"text": "Breaks rocks. The old mine is in the cliff by the pines."},
+	{"name": "Copper Pickaxe", "icon": "pickaxe.png", "price": 200, "upgrade": 7, "level": 4,
+		"needs": {"copper": 8},
+		"text": "Breaks rocks in half the swings. Bring Gus 8 copper for it."},
 ]
 
 var player: Node ## set by the player when it opens the window
@@ -115,7 +120,7 @@ func _refresh() -> void:
 		var button := Button.new()
 		button.custom_minimum_size = Vector2(120, 0)
 		var owned: bool = player.owned_tools.has(ware.get("tool", -1)) or player.upgrades.has(ware.get("upgrade", -1))
-		if ware.get("tool", 0) < 0:
+		if ware.has("unless") and Story.check(ware["unless"]):
 			button.text = "Soon"
 			button.disabled = true
 		elif player.level() < ware.get("level", 1):
@@ -129,15 +134,24 @@ func _refresh() -> void:
 			button.disabled = true
 		else:
 			button.text = "%dc" % ware["price"]
-			button.disabled = player.coins < ware["price"]
+			button.disabled = not _can_pay(ware)
 			button.pressed.connect(_buy.bind(ware))
 		line.add_child(button)
 		_rows.add_child(row)
 
 
+func _can_pay(ware: Dictionary) -> bool:
+	for item in ware.get("needs", {}):
+		if Story.item_count(item) < ware["needs"][item]:
+			return false
+	return player.coins >= ware["price"]
+
+
 func _buy(ware: Dictionary) -> void:
-	if player.coins < ware["price"]:
+	if not _can_pay(ware):
 		return
+	for item in ware.get("needs", {}):
+		Story.take_item(item, ware["needs"][item])
 	player.coins -= ware["price"]
 	Juice.sound("confirm")
 	if ware.has("upgrade"):

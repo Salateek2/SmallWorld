@@ -22,6 +22,7 @@ var dialogue_key := "" ## which DIALOGUE entry to show
 var _lines: Array = []
 var _index := 0
 var _shown := 0.0 # letters visible so far (typewriter)
+var _tag: PanelContainer # the name tag
 var _name_label: Label
 var _text: Label
 var _next_arrow: TextureRect
@@ -62,6 +63,7 @@ func _ready() -> void:
 	_hearts.alignment = BoxContainer.ALIGNMENT_CENTER
 	tag_row.add_child(_hearts)
 	box.add_child(tag)
+	_tag = tag
 
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", UIStyle.nine("w", 4, 22))
@@ -165,6 +167,7 @@ func close() -> void:
 func _show_line(index: int) -> void:
 	_index = index
 	_name_label.text = _lines[index][0]
+	_tag.visible = _lines[index][0] != "" # no speaker: just telling what you see
 	_show_hearts(_lines[index][0])
 	_text.text = _lines[index][1]
 	_shown = 0.0

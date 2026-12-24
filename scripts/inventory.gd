@@ -225,6 +225,10 @@ const OTHER_ITEMS := {
 	"berry": {"kind": "Foraged", "text": "From the red-dotted bushes.\nSweet and a bit sour. Sells for 4c."},
 	"orange": {"kind": "Foraged", "text": "From the orange bushes.\nSmells like summer. Sells for 5c."},
 	"shell": {"kind": "Foraged", "text": "The tide leaves a few on the beach\nevery morning. Sells for 14c."},
+	"stone": {"kind": "From the mine", "text": "Plain and solid. Sells for 2c."},
+	"coal": {"kind": "From the mine", "text": "Gus burns it by the bucket. Sells for 8c."},
+	"copper": {"kind": "From the mine", "text": "Gus makes better tools from it.\nSells for 15c."},
+	"shard": {"kind": "From the Deep", "text": "It glows a little brighter when\nyour locket is near. Sells for 28c."},
 }
 
 

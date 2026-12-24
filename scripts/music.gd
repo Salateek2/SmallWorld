@@ -7,9 +7,11 @@ extends Node
 ##   assets/music/day/      daytime
 ##   assets/music/night/    after 8 PM
 ##   assets/music/tavern/   inside the tavern
+##   assets/music/mine/     down in the old mine
 ##   assets/ambience/day/   birds, wind...   (plays quietly under the music)
 ##   assets/ambience/night/ crickets...
 ##   assets/ambience/tavern/ fireplace, chatter...
+##   assets/ambience/mine/  dripping water, echoes...
 ## Several files in one folder play one after another in a random order.
 ## An empty music folder borrows the daytime music; an empty ambience folder is just quiet.
 ## So to change the music, drop files in a folder: no code needed.
@@ -18,7 +20,7 @@ extends Node
 
 const MUSIC_DIR := "res://assets/music/"
 const AMBIENCE_DIR := "res://assets/ambience/"
-const MOODS: Array[String] = ["title", "day", "night", "tavern"]
+const MOODS: Array[String] = ["title", "day", "night", "tavern", "mine"]
 const MUSIC_DB := -10.0 # how loud the music is
 const AMBIENCE_DB := -16.0 # how loud the birds / crickets are
 const FADE := 2.0 # seconds to fade from one track to another
@@ -80,7 +82,7 @@ func button_text() -> String:
 	return "Music: Off" if muted else "Music: On"
 
 
-## Which music fits right now: "title", "tavern", "night" or "day".
+## Which music fits right now: "title", "tavern", "mine", "night" or "day".
 func _mood_now() -> String:
 	var scene := get_tree().current_scene
 	if scene == null:
@@ -93,6 +95,8 @@ func _mood_now() -> String:
 	var world := player.get_parent()
 	if world.get("_in_hall"):
 		return "tavern"
+	if world.get("_in_mine"):
+		return "mine"
 	var clock := world.get_node_or_null("DayNight")
 	if clock and clock.minutes / 60.0 >= NIGHT_FROM:
 		return "night"

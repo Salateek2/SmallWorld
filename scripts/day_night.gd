@@ -29,6 +29,7 @@ var minutes := float(DAY_START)
 var paused := false ## stops the clock (shop open, sleeping)
 
 var _tint: CanvasModulate
+var _indoor = null # a Color while the player is underground: the time of day doesn't show there
 
 
 func _ready() -> void:
@@ -68,7 +69,16 @@ func time_text() -> String:
 	return "Day %d   %d:%02d %s" % [day, hour12, total % 60, suffix]
 
 
+## Down in the mine it's always equally dark. null = back under the sky.
+func set_indoor_light(colour) -> void:
+	_indoor = colour
+	_update_tint()
+
+
 func _update_tint() -> void:
+	if _indoor != null:
+		_tint.color = _indoor
+		return
 	var hour := minutes / 60.0
 	for i in range(1, LIGHT.size()):
 		if hour <= LIGHT[i][0]:

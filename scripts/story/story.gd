@@ -186,7 +186,7 @@ func item_name(item: String) -> String:
 
 ## "a carrot", "an egg", "some milk".
 func _with_article(item: String) -> String:
-	if item in ["milk", "wheat", "wood"]:
+	if item in ["milk", "wheat", "wood", "coal", "copper"]:
 		return "some " + item
 	return ("an " if item[0] in "aeiou" else "a ") + item
 
@@ -246,6 +246,8 @@ func check(condition: String) -> bool:
 			return today() >= int(id)
 		"evening": # from 5 PM on
 			return _time_of_day() in ["evening", "night"]
+		"tool": # "tool:pickaxe" = you have one
+			return player != null and player.owned_tools.has(player.Tool[id.to_upper()])
 		"after": # "after:firewood:1" = at least 1 day since that flag was set / quest finished
 			return stamps.has(id) and today() >= int(stamps[id]) + int(parts[2])
 	push_warning("Unknown story condition: " + condition)

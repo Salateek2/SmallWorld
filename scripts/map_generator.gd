@@ -124,6 +124,10 @@ const HALL_STOOLS := [ # 1 tile each, never solid
 	Vector2(5, 9.5), Vector2(8, 9.5), Vector2(11, 9.5), Vector2(14, 9.5),
 	Vector2(14, 7), Vector2(17, 7), Vector2(14, 10.5),
 ]
+# The old mine (see mine.gd): its cave is built past the right edge too, well below the hall
+const MINE_TOP := 100 # tiles from the top
+const MINE_ENTRANCE := "res://assets/mine/entrance.png"
+
 const TAVERN_SIGN := Vector2i(0, 0) # sheet cell: hanging sign with a mug
 # Places on the corner sofa you can sit (hall tiles); the stools are seats too
 const HALL_SOFA_SEATS := [
@@ -447,6 +451,8 @@ var _from_sketch := false # the island comes from assets/map/island_sketch.png
 var _source: TileSetAtlasSource
 var _roofs: Array[TileMapLayer] = [] # one per house at runtime, faded when you're inside
 var _in_hall := false # player is inside the tavern hall (camera kept there)
+var _in_mine := false # or down in the old mine
+var mine_cell := Vector2i(-1, -1) # the way into the mine, in a cliff by the pines (found when the game starts)
 var _fading := false # walking through a door
 var _house_owners := {} # house index -> owner's name (from NPCS "home")
 var _grid: AStarGrid2D # where villagers can walk: roads, plaza, doorways
@@ -459,6 +465,7 @@ func _ready() -> void:
 		return
 	_add_forge_fire()
 	_setup_houses()
+	mine_cell = _find_mine_cell() # before the walls: they leave a gap for it
 	_setup_cliff_walls()
 	_setup_small_building_walls()
 	_setup_solid_rects()
@@ -473,6 +480,7 @@ func _ready() -> void:
 	_spawn_merchant()
 	_spawn_story_characters()
 	_build_tavern() # after Isla, so the bar is drawn in front of her
+	_build_mine()
 	_setup_world_bounds()
 	_place_player()
 	_spawn_goblins()
@@ -1459,7 +1467,7 @@ func _is_face(cell: Vector2i) -> bool:
 
 ## A cliff face you can't get through (ladders and ramps cut through it).
 func _is_cliff(cell: Vector2i) -> bool:
-	return _is_face(cell) and not ladder_cells.has(cell) and not ramp_cells.has(cell)
+	return _is_face(cell) and not ladder_cells.has(cell) and not ramp_cells.has(cell) and cell != mine_cell
 
 
 ## Draws every level from the heights: grass-and-rock edges around the top of each higher
@@ -2316,10 +2324,63 @@ func drop_items(world_pos: Vector2, item: String, icon: Texture2D, count: int, d
 		for attempt in 8:
 			var angle := TAU * (n + randf() * 0.6 + attempt * 0.37) / count
 			var spot := world_pos + Vector2(cos(angle), sin(angle) * 0.6) * randf_range(distance.x, distance.y) + Vector2(0, 8)
-			if not is_water(spot):
+			if _can_land(spot):
 				land = spot
 				break
 		pickup.launch(world_pos, land)
+
+
+## Things can lie on dry ground and, in the mine, on its floor (not inside the rock).
+func _can_land(spot: Vector2) -> bool:
+	var ground := get_node("Ground") as TileMapLayer
+	var cell := ground.local_to_map(ground.to_local(spot))
+	if is_in_mine(cell):
+		return get_node("Mine").is_floor(cell)
+	return not is_water(spot)
+
+
+## Called by the player's pickaxe out on the island: small rocks and boulders give stone.
+## (The village's own rocks stay where they are. For the rocks in the mine see mine.gd.)
+func try_mine(world_pos: Vector2) -> ChopResult:
+	var decor := get_node("Decor") as TileMapLayer
+	var center := decor.local_to_map(decor.to_local(world_pos))
+	for dy in [0, -1, 1]:
+		for dx in [0, -1, 1]:
+			var cell := center + Vector2i(dx, dy)
+			if decor.get_cell_source_id(cell) != SOURCE_ID or location_at(cell) == "village":
+				continue
+			var atlas := decor.get_cell_atlas_coords(cell)
+			var corner := cell
+			var size := Vector2i.ONE
+			for boulder in BOULDERS:
+				var part: Vector2i = atlas - boulder["origin"]
+				if Rect2i(Vector2i.ZERO, boulder["size"]).has_point(part):
+					corner = cell - part
+					size = boulder["size"]
+			if size == Vector2i.ONE and not SMALL_ROCKS.has(atlas):
+				continue
+			_tree_hits[corner] = _tree_hits.get(corner, 0) + 1
+			if _tree_hits[corner] < (1 if size == Vector2i.ONE else HITS_TO_CHOP):
+				return ChopResult.HIT
+			_tree_hits.erase(corner)
+			_remove_rock(corner, size)
+			_changes.append({"rock": [corner.x, corner.y], "size": [size.x, size.y]})
+			var middle := cell_to_world(corner) + Vector2(size - Vector2i.ONE) * 8.0
+			drop_items(middle, "stone", load("res://assets/mine/stone.png"), 1 if size == Vector2i.ONE else 3, Vector2(12, 22))
+			return ChopResult.FELLED
+	return ChopResult.NOTHING
+
+
+func _remove_rock(corner: Vector2i, size: Vector2i) -> void:
+	for layer_name in ["Decor", "Canopy"]:
+		var layer := get_node_or_null(layer_name) as TileMapLayer
+		for x in size.x:
+			for y in size.y:
+				var cell := corner + Vector2i(x, y)
+				# only the rock's own tiles: a tree top may hang over it
+				var atlas := layer.get_cell_atlas_coords(cell) if layer else Vector2i(-1, -1)
+				if SMALL_ROCKS.has(atlas) or BOULDERS.any(func(b): return Rect2i(b["origin"], b["size"]).has_point(atlas)):
+					layer.erase_cell(cell)
 
 
 ## Removes a tree (all its tiles) and leaves a stump.
@@ -2350,6 +2411,8 @@ func apply_changes(changes: Array) -> void:
 			_fell_tree(Vector2i(change["felled"][0], change["felled"][1]), int(change["tree"]))
 		elif change.has("cut"):
 			decor.erase_cell(Vector2i(change["cut"][0], change["cut"][1]))
+		elif change.has("rock"):
+			_remove_rock(Vector2i(change["rock"][0], change["rock"][1]), Vector2i(change["size"][0], change["size"][1]))
 	_changes = changes.duplicate(true)
 
 
@@ -2383,6 +2446,9 @@ func location_name_at(world_pos: Vector2) -> String:
 	var cell := ground.local_to_map(ground.to_local(world_pos))
 	if hall_rect().has_point(cell):
 		return "The Tavern"
+	var mine := get_node_or_null("Mine")
+	if mine and mine.rect().has_point(cell):
+		return "The Deep" if mine.is_deep(cell) else "The Old Mine"
 	for i in houses.size():
 		var rect: Rect2i = houses[i]["rect"]
 		if Rect2i(rect.position + Vector2i(1, 1), rect.size - Vector2i(2, 1)).has_point(cell):
@@ -2503,7 +2569,7 @@ func _process(delta: float) -> void:
 		return
 	var cell := ground.local_to_map(ground.to_local(player.global_position))
 	_check_doors(cell, player)
-	if hall_rect().has_point(cell) != _in_hall:
+	if hall_rect().has_point(cell) != _in_hall or is_in_mine(cell) != _in_mine:
 		_update_camera_area(player) # e.g. a save loaded inside the tavern
 	for i in _roofs.size():
 		if houses[i].get("tavern", false):
@@ -2799,6 +2865,10 @@ func _check_doors(cell: Vector2i, player: Node2D) -> void:
 		_go_through_door(player, _hall_door() + Vector2i(0, -1))
 	elif cell == _hall_door():
 		_go_through_door(player, _tavern_door() + Vector2i(0, 1))
+	elif cell == mine_cell:
+		_go_through_door(player, get_node("Mine").exit_cell() + Vector2i(0, -1))
+	elif has_node("Mine") and cell == get_node("Mine").exit_cell():
+		_go_through_door(player, mine_cell + Vector2i(0, 1))
 
 
 func _go_through_door(player: Node2D, to_cell: Vector2i) -> void:
@@ -2823,6 +2893,105 @@ func _go_through_door(player: Node2D, to_cell: Vector2i) -> void:
 		player.set_physics_process(true)
 		layer.queue_free()
 		_fading = false)
+
+
+# --- The old mine -------------------------------------------------------------
+
+func is_in_mine(cell: Vector2i) -> bool:
+	return has_node("Mine") and get_node("Mine").rect().has_point(cell)
+
+
+## Where to put the way into the mine: the cliff face closest (on foot) to where the road
+## ends in the pines. Found again each time the game starts, always the same one for the same
+## map, so Generate Map can change the cliffs without breaking it.
+func _find_mine_cell() -> Vector2i:
+	var ground := get_node("Ground") as TileMapLayer
+	var decor := get_node("Decor") as TileMapLayer
+	var canopy := get_node_or_null("Canopy") as TileMapLayer
+	var is_free := func(cell: Vector2i) -> bool:
+		return Rect2i(0, 0, map_width, map_height).has_point(cell) and decor.get_cell_source_id(cell) == -1 \
+			and not WATER_TILES.has(ground.get_cell_atlas_coords(cell)) and not _is_cliff(cell)
+	var is_rock := func(cell: Vector2i) -> bool:
+		return _is_cliff(cell) and not WATER_TILES.has(ground.get_cell_atlas_coords(cell))
+	var start := _spot_cell("forest_road")
+	var reached := {start: true}
+	var todo: Array[Vector2i] = [start]
+	var open_spot := Vector2i(-1, -1)
+	var next := 0
+	while next < todo.size():
+		var cell := todo[next]
+		next += 1
+		# A spot right under a cliff, with rock on both sides and nothing growing in front
+		var door := cell + Vector2i(0, -1)
+		var fits: bool = is_free.call(cell + Vector2i(0, 1)) and (canopy == null or canopy.get_cell_source_id(cell) == -1)
+		for x in [-1, 0, 1]:
+			fits = fits and is_rock.call(door + Vector2i(x, 0)) and is_rock.call(door + Vector2i(x, -1))
+		if fits:
+			return door
+		if open_spot.x < 0 and maxi(absi(cell.x - start.x), absi(cell.y - start.y)) == 5 \
+				and is_free.call(cell + Vector2i(0, -1)) and height_at(cell) == height_at(cell + Vector2i(0, -1)):
+			open_spot = door
+		for step in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var to: Vector2i = cell + step
+			var level: bool = height_at(to) == height_at(cell) or ramp_cells.has(to) or ramp_cells.has(cell) \
+				or ladder_cells.has(to) or ladder_cells.has(cell)
+			if level and not reached.has(to) and is_free.call(to):
+				reached[to] = true
+				todo.append(to)
+	return open_spot # no cliff you can walk to: the entrance stands by the road
+
+
+## The timbered entrance on the island and the cave behind it.
+func _build_mine() -> void:
+	if mine_cell.x < 0:
+		return
+	var entrance := Sprite2D.new()
+	entrance.name = "MineEntrance"
+	entrance.texture = load(MINE_ENTRANCE)
+	entrance.position = to_local(cell_to_world(mine_cell) + Vector2(0, -8))
+	add_child(entrance)
+	var mine := Node2D.new()
+	mine.set_script(load("res://scripts/mine.gd"))
+	mine.name = "Mine"
+	mine.set("origin", Vector2i(map_width + HALL_GAP, MINE_TOP))
+	add_child(mine)
+	var player := get_node_or_null("Player")
+	if player:
+		move_child(entrance, player.get_index())
+		move_child(mine, player.get_index())
+
+
+## Where to head to reach something at `target`: the thing itself, or the door on the way
+## if it's in another place (the tavern, the mine, the island) than you are.
+func way_to(from: Vector2, target: Vector2) -> Vector2:
+	var ground := get_node("Ground") as TileMapLayer
+	var place := func(at: Vector2) -> String:
+		var cell := ground.local_to_map(ground.to_local(at))
+		return "hall" if hall_rect().has_point(cell) else ("mine" if is_in_mine(cell) else "island")
+	var here: String = place.call(from)
+	var there: String = place.call(target)
+	if here == there:
+		return target
+	match here:
+		"hall":
+			return cell_to_world(_hall_door())
+		"mine":
+			return cell_to_world(get_node("Mine").exit_cell())
+	return cell_to_world(_tavern_door() if there == "hall" else mine_cell)
+
+
+## Somewhere (not someone) the story wants you: {"at", "name"}, or {}.
+func story_place() -> Dictionary:
+	if not has_node("Mine"):
+		return {}
+	var spot: Vector2 = get_node("Mine").story_spot()
+	if spot != Vector2.INF:
+		return {"at": spot, "name": "The Old Mine"}
+	var quest := Story.current_quest()
+	if quest != "" and not _in_mine and Story.Text.QUESTS[quest].get("place", "") == "mine" \
+			and not Story.check("ready:" + quest):
+		return {"at": cell_to_world(mine_cell), "name": "The Old Mine"} # ore to dig up
+	return {}
 
 
 # --- Villagers walking around --------------------------------------------------
@@ -2986,12 +3155,18 @@ func random_walkable_near(center: Vector2i, radius: int) -> Vector2i:
 ## Keeps the camera on the map, or on the hall while you're in it (also right after loading a save).
 func _update_camera_area(player: Node2D) -> void:
 	var ground := get_node("Ground") as TileMapLayer
-	_in_hall = hall_rect().has_point(ground.local_to_map(ground.to_local(player.global_position)))
+	var cell := ground.local_to_map(ground.to_local(player.global_position))
+	_in_hall = hall_rect().has_point(cell)
+	if is_in_mine(cell) != _in_mine:
+		_in_mine = not _in_mine
+		get_node("Mine").set_player_inside(player, _in_mine)
 	if not player.has_method("set_camera_limits"):
 		return
 	if _in_hall:
 		var top_left := cell_to_world(hall_rect().position) - Vector2(8, 8)
 		player.set_camera_limits(Rect2(top_left, Vector2(HALL_SIZE * 16)).grow(HALL_MARGIN))
+	elif _in_mine:
+		player.set_camera_limits(get_node("Mine").camera_area())
 	else:
 		player.set_camera_limits(_world_rect())
 

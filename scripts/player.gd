@@ -9,6 +9,7 @@ extends CharacterBody2D
 ## Harvesting gives farming XP: each farming level unlocks new seeds, animals and things at Gus's.
 ## E at the crate by your door opens the shipping bin (sold overnight).
 ## Fishing: face water, press E to cast, wait for the "!" and press E quickly to reel in.
+## When it rains they bite sooner, and some of them are eels (see weather.gd).
 ## Foraging: E next to a mushroom, a fruit bush or a seashell picks it (see forage.gd).
 ## Mining: E next to a rock in the old mine swings the pickaxe, whatever is in your hand (see mine.gd).
 ## Out on the island the pickaxe breaks small rocks and boulders for stone.
@@ -161,6 +162,7 @@ var _guide_name: Label
 var _fishing := Fishing.NONE
 var _swimming := false # in the water (not on the dock)
 @export var swim_speed: float = 40.0
+const EEL_CHANCE := 0.4 # when it rains
 const FISH_PER_CATCH := 3 # a catch drops this many fish next to you
 var _fish_timer := 0.0
 var _fish_caught := false
@@ -317,7 +319,11 @@ func _update_footsteps(delta: float, direction: Vector2) -> void:
 		Juice.puff(global_position + Vector2(0, 6), Juice.WATER, 3, 16.0, 60.0)
 	else:
 		_step_time = 0.24
-		Juice.puff(global_position + Vector2(0, 8) - direction * 4.0, Juice.DUST, 2, 9.0, -12.0)
+		var weather := get_parent().get_node_or_null("Weather")
+		if weather and weather.in_puddle(global_position + Vector2(0, 6)):
+			Juice.puff(global_position + Vector2(0, 6), Juice.WATER, 7, 30.0)
+		elif not _is_raining(): # wet roads don't dust
+			Juice.puff(global_position + Vector2(0, 8) - direction * 4.0, Juice.DUST, 2, 9.0, -12.0)
 
 
 # --- The "E" prompt --------------------------------------------------------------
@@ -579,7 +585,7 @@ func _on_action_done(anim: String) -> void:
 			# The line is in the water: hold the last frame and wait for a bite
 			Juice.puff(global_position + Vector2(CAST_SPOTS[0].x * _facing, CAST_SPOTS[0].y), Juice.WATER, 6, 20.0)
 			_fishing = Fishing.WAITING
-			_fish_timer = randf_range(2.0, 6.0)
+			_fish_timer = randf_range(1.0, 3.5) if _is_raining() else randf_range(2.0, 6.0)
 			return
 		"reel":
 			_start_action("caught")
@@ -796,7 +802,7 @@ func _update_fishing(delta: float) -> void:
 			elif _fish_timer <= 0.0:
 				_fishing = Fishing.BITE
 				_fish_timer = BITE_WINDOW
-				_show_above_head(ALERT_ICON)
+				_show_above_head(load(ALERT_ICON))
 				Juice.shake(0.6)
 		Fishing.BITE:
 			_fish_timer -= delta
@@ -823,19 +829,26 @@ func _finish_fishing() -> void:
 	if _fish_caught:
 		# The fish flop out onto the ground behind you: walk over them to collect
 		var world := get_parent()
+		var eel := _is_raining() and randf() < EEL_CHANCE
+		var icon := Farm.item_icon("eel") if eel else load(FISH_ICON) as Texture2D
 		if world.has_method("drop_items"):
-			world.drop_items(global_position + Vector2(-_facing * 14.0, 0), "fish", load(FISH_ICON),
-				FISH_PER_CATCH, Vector2(8, 16))
-		_show_toast("You caught fish!")
+			world.drop_items(global_position + Vector2(-_facing * 14.0, 0), "eel" if eel else "fish", icon,
+				1 if eel else FISH_PER_CATCH, Vector2(8, 16))
+		_show_toast("An eel! They only bite in the rain" if eel else "You caught fish!")
 		Juice.puff(global_position + Vector2(CAST_SPOTS[0].x * _facing, CAST_SPOTS[0].y), Juice.WATER, 10, 35.0)
-		_show_above_head(FISH_ICON)
+		_show_above_head(icon)
 		await get_tree().create_timer(1.2).timeout
 		if _fishing == Fishing.NONE:
 			_above_head.visible = false
 
 
-func _show_above_head(path: String) -> void:
-	_above_head.texture = load(path)
+func _is_raining() -> bool:
+	var weather := get_parent().get_node_or_null("Weather")
+	return weather != null and weather.raining
+
+
+func _show_above_head(icon: Texture2D) -> void:
+	_above_head.texture = icon
 	_above_head.visible = true
 	Juice.pop_in(_above_head)
 
@@ -900,6 +913,8 @@ func _sleep(passed_out: bool) -> void:
 		_camera.reset_smoothing()
 	_update_hud()
 	var day_text := ("You passed out...\nDay %d" if passed_out else "Day %d") % clock.day
+	if _is_raining():
+		day_text += "\nIt's raining"
 	# What the shipping bin sold overnight
 	var bin := get_parent().get_node_or_null("ShippingBin")
 	var earned: int = bin.take_report() if bin else 0

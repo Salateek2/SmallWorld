@@ -19,6 +19,7 @@ Wash ashore, meet the villagers, farm, and uncover what's hiding on the island.
 - Make friends with the villagers through daily chats and gifts
 - Three story chapters of quests, with clues to collect in your journal
 - A day and night cycle with a clock
+- Rainy days: crops water themselves and eels come out to bite
 - Tools and an inventory hotbar
 - Saves your progress in the browser
 

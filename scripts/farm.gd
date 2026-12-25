@@ -37,6 +37,7 @@ const WET_HOURS := 6.0 ## how long watered soil stays wet
 ## Things you can sell that aren't crops (xp = farming XP for collecting one)
 const OTHER_ITEMS := {
 	"fish": {"sell": 5, "xp": 1},
+	"eel": {"sell": 22, "xp": 3, "icon": FORAGE_DIR + "eel.png"}, # only bites in the rain
 	"egg": {"sell": 12, "xp": 3},
 	"milk": {"sell": 30, "xp": 6},
 	# foraged (see forage.gd); their icons are in assets/forage
@@ -237,6 +238,12 @@ func water(world_pos: Vector2) -> bool:
 	if plot.crop != null:
 		Juice.squash(plot.crop, 0.2) # the plant wobbles under the water
 	return true
+
+
+## Rain: all the soil is wet (called again and again while it rains).
+func soak() -> void:
+	for plot in _plots.values():
+		_set_wet(plot, true)
 
 
 ## Returns the crop name if a ripe crop was picked, otherwise "".

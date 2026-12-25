@@ -28,6 +28,8 @@ var day := 1
 var minutes := float(DAY_START)
 var paused := false ## stops the clock (shop open, sleeping)
 
+var sky := Color.WHITE ## the weather's tint on top of the time of day (see weather.gd)
+
 var _tint: CanvasModulate
 var _indoor = null # a Color while the player is underground: the time of day doesn't show there
 
@@ -84,6 +86,6 @@ func _update_tint() -> void:
 		if hour <= LIGHT[i][0]:
 			var a: Array = LIGHT[i - 1]
 			var b: Array = LIGHT[i]
-			_tint.color = a[1].lerp(b[1], (hour - a[0]) / (b[0] - a[0]))
+			_tint.color = a[1].lerp(b[1], (hour - a[0]) / (b[0] - a[0])) * sky
 			return
-	_tint.color = LIGHT.back()[1]
+	_tint.color = LIGHT.back()[1] * sky

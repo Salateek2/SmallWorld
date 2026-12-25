@@ -96,15 +96,15 @@ const ABOUT := {
 }
 
 ## Presents: what each villager loves, likes and can't stand (everything else is fine).
-## Items: carrot, wheat, potato, cabbage, sunflower, pumpkin, fish, egg, milk, wood,
+## Items: carrot, wheat, potato, cabbage, sunflower, pumpkin, fish, eel, egg, milk, wood,
 ## the foraged ones: mushroom, berry, orange, shell, and from the mine: stone, coal, copper, shard.
 const GIFTS := {
 	"isla": {"love": ["milk", "pumpkin"], "like": ["egg", "sunflower", "fish", "orange", "copper", "shard"], "dislike": ["wood", "wheat", "mushroom", "stone", "coal"]},
-	"tom": {"love": ["fish"], "like": ["egg", "potato", "mushroom"], "dislike": ["sunflower"]},
+	"tom": {"love": ["fish", "eel"], "like": ["egg", "potato", "mushroom"], "dislike": ["sunflower"]},
 	"pip": {"love": ["sunflower", "pumpkin", "berry"], "like": ["carrot", "egg", "orange", "shell", "stone", "shard"], "dislike": ["cabbage"]},
-	"hazel": {"love": ["carrot", "milk"], "like": ["potato", "wheat", "mushroom"], "dislike": ["fish", "shell", "stone"]},
+	"hazel": {"love": ["carrot", "milk"], "like": ["potato", "wheat", "mushroom"], "dislike": ["fish", "eel", "shell", "stone"]},
 	"bram": {"love": ["egg", "mushroom"], "like": ["potato", "wheat", "milk", "berry", "coal"], "dislike": ["wood"]},
-	"lily": {"love": ["sunflower", "shell"], "like": ["cabbage", "carrot", "berry", "shard"], "dislike": ["fish", "coal"]},
+	"lily": {"love": ["sunflower", "shell"], "like": ["cabbage", "carrot", "berry", "shard"], "dislike": ["fish", "eel", "coal"]},
 	"rosa": {"love": ["pumpkin", "milk"], "like": ["egg", "wheat", "orange", "shell", "shard"], "dislike": ["wood", "stone", "coal"]},
 }
 
@@ -224,7 +224,7 @@ const SMALL_TALK := {
 		],
 		"evening": [
 			"One cider. Just one. Don't tell Rosa.",
-			"My knees say rain tomorrow. My knees are never wrong.",
+			"My knees always know when rain is coming. A day ahead. Never wrong, these knees.",
 		],
 		"night": ["Go home. Sleep. Farm. That's the whole secret."],
 	},
@@ -274,6 +274,21 @@ const SMALL_TALK := {
 		],
 		"night": ["Off to bed! I need my beauty sleep, and so do you."],
 	},
+}
+
+## What they say first on a rainy day (small talk, once a day each).
+const RAIN_TALK := {
+	"isla": "Rain! Lovely. Wet people drink more cider. I should charge the clouds a commission.",
+	"tom": "Best fishing there is, a day like this. The eels only come up when it rains. Slippery devils.",
+	"pip": "PUDDLES! I've jumped in all of them! I'm going round again!",
+	"hazel": "Told you. Knees. Put that watering can away, the sky's doing your job for you.",
+	"bram": "Bit of rain never hurt anyone! ...I left my socks on the line, though.",
+	"lily": "I like the rain. Everybody walks a little slower. And nobody minds if you don't talk.",
+	"rosa": "Oh, the flowers are thrilled, dear. My hair is not. We won't discuss my hair.",
+}
+## The day before it rains.
+const RAIN_TOMORROW := {
+	"hazel": "Ow. Knees. ...It'll rain tomorrow. You can skip the watering can in the morning.",
 }
 
 const TALK := {

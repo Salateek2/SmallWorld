@@ -12,7 +12,7 @@ Wash ashore, meet the villagers, farm, and uncover what's hiding on the island.
 ## Features
 
 - A village to explore, with farm animals, a tavern, a town square, and more
-- Farming: dig, plant, and water crops, and level up to unlock new seeds
+- Farming: dig, plant, and water crops that grow in real time (even while the game is closed), and level up to unlock new seeds
 - Foraging: pick mushrooms, berries and oranges, and collect seashells on the beach
 - Fishing at the lake
 - An old mine to dig in, with copper, coal and glowing shards

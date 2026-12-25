@@ -98,7 +98,7 @@ func refresh() -> void:
 			continue
 		var row := _row(_buy_list, Farm.crop_texture(crop, 0),
 				"%s seeds" % crop.capitalize(),
-				"%dc - ripe in %d hours - you have %d" % [data["seed"], data["hours"], player.seeds.get(crop, 0)])
+				"%dc - ripe in %s - you have %d" % [data["seed"], Farm.time_text(Farm.grow_seconds(crop)), player.seeds.get(crop, 0)])
 		_button(row, "Buy 1", _buy.bind(crop, 1), player.coins >= data["seed"])
 		_button(row, "Buy 5", _buy.bind(crop, 5), player.coins >= data["seed"] * 5)
 

@@ -213,7 +213,10 @@ func _remove_rock(cell: Vector2i) -> void:
 
 
 func _on_new_day(day: int) -> void:
+	var player := get_tree().get_first_node_in_group("player") as Node2D
 	for cell in _broken.keys():
+		if player and player.global_position.distance_to(rock_position(cell)) < 32.0:
+			continue # you're standing there: it's back tomorrow
 		if day - int(_broken[cell]) >= REGROW_DAYS:
 			_broken.erase(cell)
 			_add_rock(cell)

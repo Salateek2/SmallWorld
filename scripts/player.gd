@@ -18,7 +18,7 @@ extends CharacterBody2D
 ## Keep walking and you break into a run by yourself (Shift runs straight away).
 ## A little "E" prompt pops up over whatever E would use (someone to talk to, a seat...),
 ## and one-time tips (tips.gd) explain the controls as you need them.
-## E at the market counter opens the shop; E next to your bed sleeps until morning.
+## E at the market counter opens the shop; E next to your bed sleeps until morning (from 6 PM).
 ## I or Tab opens the bag, J the journal (people, clues, quests). E next to a villager talks to them. Esc pauses.
 ## Walk into water to swim (no tools while swimming).
 
@@ -258,7 +258,7 @@ func _physics_process(delta: float) -> void:
 		elif _npc_in_reach():
 			_talk_to(_npc_in_reach())
 		elif world.has_method("is_near_bed") and world.is_near_bed(global_position):
-			_sleep(false)
+			_go_to_bed()
 		elif world.has_node("ShippingBin") and world.get_node("ShippingBin").is_near(global_position):
 			_open_menu("res://scripts/shipping_menu.gd")
 		elif world.has_node("Ranch") and world.get_node("Ranch").interact(self):
@@ -891,13 +891,29 @@ func _update_coin_counter() -> void:
 	_update_hud()
 
 
-## Called by the clock at 2 AM.
-func on_passed_out() -> void:
-	_sleep(true)
+## Called by the clock when morning comes while you're still up: the day just goes on.
+func on_dawn() -> void:
+	var bin := get_parent().get_node_or_null("ShippingBin")
+	var earned: int = bin.take_report() if bin else 0
+	var text := "Day %d" % _clock().day
+	if earned > 0:
+		text += " - shipped: +%d coins" % earned
+	_update_hud()
+	notify(text)
+	SaveGame.save_game() # autosave every morning
+
+
+## The bed only skips the night, so you can't sleep the story away.
+func _go_to_bed() -> void:
+	var clock := _clock()
+	if clock and not clock.is_bed_time():
+		notify("Too early for bed - come back after 6 PM")
+		return
+	_sleep()
 
 
 ## Fades to black, starts the next day, wakes up next to the bed.
-func _sleep(passed_out: bool) -> void:
+func _sleep() -> void:
 	var clock := _clock()
 	if clock == null or _in_menu:
 		return
@@ -908,11 +924,11 @@ func _sleep(passed_out: bool) -> void:
 	await tween.finished
 	clock.start_new_day()
 	hp = max_hp
-	if passed_out or not get_parent().is_near_bed(global_position):
+	if not get_parent().is_near_bed(global_position):
 		global_position = get_parent().bed_side_position()
 		_camera.reset_smoothing()
 	_update_hud()
-	var day_text := ("You passed out...\nDay %d" if passed_out else "Day %d") % clock.day
+	var day_text := "Day %d" % clock.day
 	if _is_raining():
 		day_text += "\nIt's raining"
 	# What the shipping bin sold overnight

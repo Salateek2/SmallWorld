@@ -15,13 +15,13 @@ const TIPS := [
 	["quest", "Your current goal is shown in the top right corner."],
 	["zoom", "Zoom in and out with the mouse wheel\n(or the + and - keys)."],
 	["tools", "Pick a tool with the number keys (or Q),\nthen press E to use it."],
-	["grow", "Crops only grow in wet (dark) soil. Face one to see\nhow long it needs. Soil dries after a few hours."],
+	["grow", "Water a crop once and it starts growing, even while\nthe game is closed. Face it to see how long it needs."],
 	["bag", "Press I (or Tab) to open your bag.\nPress J for your journal: people, clues and quests."],
 	["forage", "Mushrooms, fruit bushes and seashells can be picked\nwith E. They come back after a few days."],
 	["rain", "It's raining! Your crops water themselves today,\nand something slippery bites at the lake."],
 	["mine", "Rocks in the mine are full of ore. Face one and press E\nto swing your pickaxe. They're back after a few days."],
 	["friends", "Chat with people every day and bring them\npresents to become friends."],
-	["night", "It's getting late! Sleep in your bed to start\na new day. The game saves every morning."],
+	["night", "It's getting late! Sleep in your bed if you want to\nskip the night. The game saves every morning."],
 ]
 
 var player: Node ## set by the player

@@ -33,6 +33,7 @@ func reset() -> void:
 	gift_known.clear()
 	clues.clear()
 	stamps.clear()
+	_rain_said.clear()
 	changed.emit()
 
 
@@ -143,6 +144,9 @@ func lines_for(dialogue_key: String) -> Array:
 		return [[Text.NPCS[parts[1]]["name"], reply % thing]]
 	if parts[0] != "small":
 		return Text.DIALOGUE.get(dialogue_key, {}).get("lines", [])
+	var about_rain := _rain_talk(parts[1])
+	if about_rain != "":
+		return [[Text.NPCS[parts[1]]["name"], about_rain]]
 	var choices: Array = Text.SMALL_TALK[parts[1]].get(parts[2], [])
 	if choices.is_empty():
 		return []
@@ -153,6 +157,23 @@ func lines_for(dialogue_key: String) -> Array:
 	return [[Text.NPCS[parts[1]]["name"], choices[(count + day) % choices.size()]]]
 
 
+## The first small talk of the day is about the rain, if it's raining (or for Hazel, whose
+## knees feel it a day ahead, if it will tomorrow). "" = talk about something else.
+func _rain_talk(npc: String) -> String:
+	var weather: Node = player.get_parent().get_node_or_null("Weather") if player else null
+	if weather == null or _rain_said.get(npc, 0) == today():
+		return ""
+	var line := ""
+	if weather.raining:
+		line = Text.RAIN_TALK.get(npc, "")
+	elif weather.rain_tomorrow:
+		line = Text.RAIN_TOMORROW.get(npc, "")
+	if line != "":
+		_rain_said[npc] = today()
+	return line
+
+
+var _rain_said := {} # npc -> the day they last talked about the rain
 var _chats := {} # npc -> how many times you've chatted (picks the next line)
 
 

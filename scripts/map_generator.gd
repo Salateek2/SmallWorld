@@ -476,6 +476,7 @@ func _ready() -> void:
 	_spawn_pasture_animals()
 	_spawn_shipping_bin()
 	_spawn_clock()
+	_spawn_weather()
 	_spawn_forage() # after the clock: things grow back as the days pass
 	_spawn_merchant()
 	_spawn_story_characters()
@@ -2636,6 +2637,14 @@ func _spawn_clock() -> void:
 	var player := get_node_or_null("Player")
 	if player and player.has_method("on_passed_out"):
 		clock.passed_out.connect(player.on_passed_out)
+
+
+## Rainy days (see weather.gd). After the clock, which tells it when a new day starts.
+func _spawn_weather() -> void:
+	var weather := Node2D.new()
+	weather.set_script(load("res://scripts/weather.gd"))
+	weather.name = "Weather"
+	add_child(weather)
 
 
 func _spawn_merchant() -> void:

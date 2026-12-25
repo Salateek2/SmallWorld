@@ -219,6 +219,7 @@ func _known_gifts(id: String) -> String:
 ## Items that aren't crops: name -> what the info card says
 const OTHER_ITEMS := {
 	"fish": {"kind": "Catch", "text": "Fresh from the water. Sells for 5c."},
+	"eel": {"kind": "Catch", "text": "Slippery. Only bites when it rains.\nSells for 22c."},
 	"egg": {"kind": "Animal product", "text": "Laid by a well-fed chicken. Sells for 12c."},
 	"milk": {"kind": "Animal product", "text": "From a well-fed cow. Sells for 30c."},
 	"mushroom": {"kind": "Foraged", "text": "Grows in the shade of the pines.\nBack a couple of days after you pick it. Sells for 9c."},

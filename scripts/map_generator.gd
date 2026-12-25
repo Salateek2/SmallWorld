@@ -2624,9 +2624,6 @@ func _spawn_clock() -> void:
 	clock.set_script(load("res://scripts/day_night.gd"))
 	clock.name = "DayNight"
 	add_child(clock)
-	var farm := get_node_or_null("Farm")
-	if farm:
-		clock.new_day.connect(farm.on_new_day)
 	var ranch := get_node_or_null("Ranch")
 	if ranch:
 		clock.new_day.connect(ranch.on_new_day)
@@ -2635,8 +2632,8 @@ func _spawn_clock() -> void:
 		clock.new_day.connect(bin.on_new_day)
 	clock.new_day.connect(func(_day): Story.new_day()) # chats and presents again
 	var player := get_node_or_null("Player")
-	if player and player.has_method("on_passed_out"):
-		clock.passed_out.connect(player.on_passed_out)
+	if player and player.has_method("on_dawn"):
+		clock.dawn.connect(player.on_dawn)
 
 
 ## Rainy days (see weather.gd). After the clock, which tells it when a new day starts.

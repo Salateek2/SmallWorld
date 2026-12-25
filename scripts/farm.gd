@@ -2,10 +2,9 @@ extends Node2D
 ## SmallWorld farm: tilled soil, crops, watering, harvesting and sprinklers.
 ## Created at runtime by map_generator (named "Farm", drawn just below the Player).
 ## The player calls till / plant / water / harvest with a world position.
-## Crops grow by the clock: each one needs a number of game hours in wet soil to ripen
-## (a game hour is 30 real seconds). Watered soil stays wet for WET_HOURS and then dries,
-## and a crop in dry soil just waits. Sprinklers keep the eight tiles around them wet,
-## so those crops never need the watering can. Sleeping counts too: the night's hours pass.
+## Crops grow in real time, also while the game is closed: a carrot takes two real minutes,
+## a pumpkin four hours. Each one needs watering once; the soil then stays wet until harvest.
+## Ripe crops wait for you and never go bad. Sprinklers and rain do the watering for you.
 ##
 ## This script also holds the farming numbers the shops and menus share:
 ## crop prices, what unlocks at which farming level, and how much XP a level takes.
@@ -17,23 +16,22 @@ const SPRINKLER_ICON := "res://assets/farm/sprinkler.png" # made by tools/make_s
 ## Crops the player can plant, in hotbar/shop order (the order you unlock them in)
 const CROP_TYPES: Array[String] = ["carrot", "wheat", "radish", "potato", "parsnip", "cabbage",
 	"beetroot", "sunflower", "kale", "cauliflower", "pumpkin"]
-## hours = game hours in wet soil until ripe, seed = shop price, sell = price per harvested crop,
-## level = farming level that unlocks the seeds, xp = farming XP for harvesting one.
-## Quick crops earn a little, often; slow ones earn more per hour but need re-watering.
+## minutes = real minutes until ripe once watered, seed = shop price, sell = price per
+## harvested crop, level = farming level that unlocks the seeds, xp = farming XP per harvest.
+## Quick crops pay best if you stay and replant; slow ones earn more each time you come back.
 const CROP_DATA := {
-	"carrot": {"hours": 3, "seed": 4, "sell": 10, "level": 1, "xp": 2},
-	"wheat": {"hours": 3, "seed": 3, "sell": 8, "level": 1, "xp": 2},
-	"radish": {"hours": 2, "seed": 3, "sell": 8, "level": 2, "xp": 2},
-	"potato": {"hours": 5, "seed": 6, "sell": 18, "level": 2, "xp": 3},
-	"parsnip": {"hours": 6, "seed": 8, "sell": 24, "level": 3, "xp": 4},
-	"cabbage": {"hours": 8, "seed": 10, "sell": 34, "level": 4, "xp": 5},
-	"beetroot": {"hours": 7, "seed": 10, "sell": 32, "level": 5, "xp": 5},
-	"sunflower": {"hours": 9, "seed": 12, "sell": 42, "level": 5, "xp": 6},
-	"kale": {"hours": 10, "seed": 14, "sell": 50, "level": 6, "xp": 7},
-	"cauliflower": {"hours": 14, "seed": 18, "sell": 72, "level": 7, "xp": 9},
-	"pumpkin": {"hours": 18, "seed": 22, "sell": 98, "level": 8, "xp": 12},
+	"carrot": {"minutes": 2, "seed": 4, "sell": 10, "level": 1, "xp": 2},
+	"wheat": {"minutes": 3, "seed": 3, "sell": 8, "level": 1, "xp": 2},
+	"radish": {"minutes": 5, "seed": 4, "sell": 14, "level": 2, "xp": 3},
+	"potato": {"minutes": 10, "seed": 6, "sell": 20, "level": 2, "xp": 4},
+	"parsnip": {"minutes": 20, "seed": 8, "sell": 28, "level": 3, "xp": 5},
+	"cabbage": {"minutes": 60, "seed": 10, "sell": 45, "level": 4, "xp": 8},
+	"beetroot": {"minutes": 30, "seed": 10, "sell": 38, "level": 5, "xp": 7},
+	"sunflower": {"minutes": 90, "seed": 14, "sell": 65, "level": 5, "xp": 11},
+	"kale": {"minutes": 120, "seed": 16, "sell": 85, "level": 6, "xp": 14},
+	"cauliflower": {"minutes": 180, "seed": 22, "sell": 120, "level": 7, "xp": 20},
+	"pumpkin": {"minutes": 240, "seed": 28, "sell": 160, "level": 8, "xp": 26},
 }
-const WET_HOURS := 6.0 ## how long watered soil stays wet
 ## Things you can sell that aren't crops (xp = farming XP for collecting one)
 const OTHER_ITEMS := {
 	"fish": {"sell": 5, "xp": 1},
@@ -69,13 +67,14 @@ var _corners := {} # "tl", "tr", "bl", "br" -> the pack's gold bracket textures
 var _time := 0.0
 var _sparkle_time := 0.0 # until the next twinkle on a ripe crop
 ## cell -> {soil: Sprite2D, crop: Sprite2D or null, type, stage, wet,
-##          grown: game minutes of growing so far, wet_left: game minutes until the soil dries}
+##          grown: real seconds of growing so far}
 var _plots := {}
-var _last_minutes := -1.0 # the clock when the crops last grew (-1 = not looked yet)
+var _last_time := 0.0 # the computer's clock (unix seconds) when the crops last grew
 var _sprinklers := {} # cell -> Sprite2D
 
 
 func _ready() -> void:
+	_last_time = Time.get_unix_time_from_system()
 	_ground = get_parent().get_node("Ground")
 	transform = _ground.transform # same space as the tiles, even if the layer is moved/scaled
 	_soil_dry = load(CROPS_DIR + "soil_00.png")
@@ -87,14 +86,11 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	queue_redraw() # keeps the aim brackets in sync with the player and bouncing
-	# Crops grow as the clock runs (checked once per game minute, twice a second)
-	var clock := get_parent().get_node_or_null("DayNight")
-	if clock and not clock.paused:
-		if _last_minutes < 0.0 or clock.minutes < _last_minutes:
-			_last_minutes = clock.minutes
-		elif clock.minutes - _last_minutes >= 1.0:
-			_advance(clock.minutes - _last_minutes)
-			_last_minutes = clock.minutes
+	# Crops grow by the computer's clock (checked twice a second)
+	var now := Time.get_unix_time_from_system()
+	if absf(now - _last_time) >= 0.5:
+		_advance(maxf(0.0, now - _last_time)) # (0 if somebody set the clock back)
+		_last_time = now
 	# Ripe crops twinkle now and then, so you can spot what's ready to pick
 	_sparkle_time -= delta
 	if _sparkle_time <= 0.0:
@@ -105,32 +101,21 @@ func _process(delta: float) -> void:
 			Juice.puff(spot, Juice.SPARKLE, 2, 6.0, -14.0)
 
 
-## Called by the clock when you sleep (or pass out): the hours until 6 AM go by.
-func on_new_day(_day: int) -> void:
-	if _last_minutes >= 0.0:
-		_advance(30 * 60 - _last_minutes) # 6 AM the next morning is minute 30 * 60
-	_last_minutes = -1.0 # pick the clock up again from the new morning
-
-
-## Lets `minutes` of game time pass on the farm: crops in wet soil grow, soil dries out,
-## sprinklers wet the soil around them again.
-func _advance(minutes: float) -> void:
+## Lets `seconds` of real time pass on the farm: watered crops grow, and sprinklers
+## wet the soil around them again.
+func _advance(seconds: float) -> void:
 	for cell in _plots:
 		var plot: Dictionary = _plots[cell]
-		if not plot.wet:
+		if not plot.wet or plot.crop == null or plot.stage >= RIPE:
 			continue
-		if plot.crop != null and plot.stage < RIPE:
-			plot.grown += minf(minutes, plot.wet_left) # only grows for as long as the soil was wet
-			# Spread the 4 growth stages evenly over the crop's growing time
-			var total: float = CROP_DATA[plot.type]["hours"] * 60.0
-			var stage := RIPE if plot.grown >= total else int(plot.grown / total * RIPE)
-			if stage != plot.stage:
-				plot.stage = stage
-				_update_crop_sprite(cell)
-				Juice.squash(plot.crop, -0.25) # stretches up as it grows
-		plot.wet_left -= minutes
-		if plot.wet_left <= 0.0:
-			_set_wet(plot, false)
+		plot.grown += seconds
+		# Spread the 4 growth stages evenly over the crop's growing time
+		var total := grow_seconds(plot.type)
+		var stage := RIPE if plot.grown >= total else int(plot.grown / total * RIPE)
+		if stage != plot.stage:
+			plot.stage = stage
+			_update_crop_sprite(cell)
+			Juice.squash(plot.crop, -0.25) # stretches up as it grows
 	for cell in _sprinklers:
 		_sprinkle(cell)
 
@@ -144,7 +129,7 @@ func status_at(world_pos: Vector2) -> String:
 	var plot: Dictionary = _plots[cell]
 	if not plot.wet:
 		return "Needs water"
-	return "Ripe in " + time_text(CROP_DATA[plot.type]["hours"] * 60.0 - plot.grown)
+	return "Ripe in " + time_text(grow_seconds(plot.type) - plot.grown)
 
 
 ## How many crops are planted and have been watered (for Hazel's first lesson).
@@ -208,7 +193,7 @@ func till(world_pos: Vector2) -> bool:
 	soil.position = _ground.map_to_local(cell)
 	add_child(soil)
 	Juice.pop_in(soil, 0.2)
-	_plots[cell] = {"soil": soil, "crop": null, "type": "", "stage": 0, "wet": false, "grown": 0.0, "wet_left": 0.0}
+	_plots[cell] = {"soil": soil, "crop": null, "type": "", "stage": 0, "wet": false, "grown": 0.0}
 	return true
 
 
@@ -229,7 +214,7 @@ func plant(world_pos: Vector2, crop_type: String) -> bool:
 	return true
 
 
-## Watering can: make soil wet so the crop on it can grow.
+## Watering can: make soil wet. It stays wet until the crop on it is harvested.
 func water(world_pos: Vector2) -> bool:
 	if not can_water(world_pos):
 		return false
@@ -276,7 +261,7 @@ func can_place_sprinkler(world_pos: Vector2) -> bool:
 	return can_till(world_pos) or can_plant(world_pos)
 
 
-## Puts a sprinkler down. It waters the soil around it straight away, and every morning.
+## Puts a sprinkler down. It keeps the soil around it wet.
 func place_sprinkler(world_pos: Vector2) -> bool:
 	if not can_place_sprinkler(world_pos):
 		return false
@@ -322,16 +307,20 @@ func get_state() -> Array:
 	for cell in _plots:
 		var plot: Dictionary = _plots[cell]
 		list.append({"cell": [cell.x, cell.y], "type": plot.type, "stage": plot.stage,
-			"wet": plot.wet, "grown": plot.grown, "wet_left": plot.wet_left})
+			"wet": plot.wet, "seconds": plot.grown})
 	for cell in _sprinklers:
 		list.append({"sprinkler": [cell.x, cell.y]})
+	list.append({"saved_at": Time.get_unix_time_from_system()}) # to catch up when it's loaded
 	return list
 
 
-## Rebuilds the farm from saved data.
+## Rebuilds the farm from saved data, and lets the time since then pass.
 func set_state(list: Array) -> void:
-	_last_minutes = -1.0 # the clock is about to jump to the saved time
+	var saved_at := 0.0
 	for data in list:
+		if data.has("saved_at"):
+			saved_at = data["saved_at"]
+			continue
 		if data.has("sprinkler"):
 			continue # after the soil, so they sit on top of it
 		var cell := Vector2i(data["cell"][0], data["cell"][1])
@@ -339,13 +328,11 @@ func set_state(list: Array) -> void:
 		soil.position = _ground.map_to_local(cell)
 		add_child(soil)
 		var plot := {"soil": soil, "crop": null, "type": data["type"], "stage": int(data["stage"]),
-			"wet": false, "grown": float(data["grown"]), "wet_left": 0.0}
+			"wet": false, "grown": float(data.get("seconds", 0.0))}
 		_plots[cell] = plot
 		_set_wet(plot, data["wet"])
-		if data.has("wet_left"):
-			plot.wet_left = float(data["wet_left"])
-		elif plot.type != "": # a save from when crops grew by the night: keep the stage it had
-			plot.grown = CROP_DATA[plot.type]["hours"] * 60.0 * plot.stage / RIPE
+		if plot.type != "" and not data.has("seconds"): # a save from before real time: keep its stage
+			plot.grown = grow_seconds(plot.type) * plot.stage / RIPE
 		if plot.type != "":
 			plot.crop = Sprite2D.new()
 			plot.crop.centered = false
@@ -354,6 +341,9 @@ func set_state(list: Array) -> void:
 	for data in list:
 		if data.has("sprinkler"):
 			_add_sprinkler(Vector2i(data["sprinkler"][0], data["sprinkler"][1]))
+	_last_time = Time.get_unix_time_from_system()
+	if saved_at > 0.0:
+		_advance(maxf(0.0, _last_time - saved_at))
 
 
 # --- Shared farming numbers ---------------------------------------------------
@@ -386,12 +376,22 @@ static func sellable_items() -> Array:
 	return CROP_TYPES + OTHER_ITEMS.keys()
 
 
-## Game minutes as words: "2h 30m", "45m".
-static func time_text(minutes: float) -> String:
-	var whole := maxi(1, ceili(minutes))
+## Real seconds a crop needs to ripen.
+static func grow_seconds(crop_type: String) -> float:
+	return CROP_DATA[crop_type]["minutes"] * 60.0
+
+
+## Real seconds as words: "1h 30m", "12m", "1m 30s", "45s".
+static func time_text(seconds: float) -> String:
+	var whole := maxi(1, ceili(seconds))
+	if whole >= 600: # no need to count the seconds yet
+		var minutes := ceili(whole / 60.0)
+		if minutes < 60:
+			return "%dm" % minutes
+		return "%dh" % (minutes / 60) if minutes % 60 == 0 else "%dh %02dm" % [minutes / 60, minutes % 60]
 	if whole >= 60:
-		return "%dh %02dm" % [whole / 60, whole % 60]
-	return "%dm" % whole
+		return "%dm" % (whole / 60) if whole % 60 == 0 else "%dm %02ds" % [whole / 60, whole % 60]
+	return "%ds" % whole
 
 
 ## Farming level (1, 2, 3...) for a total amount of XP.
@@ -413,7 +413,6 @@ static func level_progress(xp: int) -> float:
 
 func _set_wet(plot: Dictionary, wet: bool) -> void:
 	plot.wet = wet
-	plot.wet_left = WET_HOURS * 60.0 if wet else 0.0
 	plot.soil.texture = _soil_wet if wet else _soil_dry
 
 

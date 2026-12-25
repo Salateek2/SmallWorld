@@ -56,7 +56,8 @@ func _on_new_day(day: int) -> void:
 	_dry_days = 0 if raining else _dry_days + 1
 	_plan_tomorrow(day + 1)
 	_soak_in = 0.0
-	_amount = 1.0 if raining else 0.0 # it changed while you slept
+	if _world.get_node("DayNight").slept:
+		_amount = 1.0 if raining else 0.0 # it changed while you slept
 
 
 func _plan_tomorrow(tomorrow: int) -> void:

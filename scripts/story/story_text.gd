@@ -395,7 +395,7 @@ const DIALOGUE := {
 	"hazel_planted": {
 		"lines": [
 			["Hazel", "Hmph. Crooked rows. But they're in the ground."],
-			["Hazel", "Carrots take about three hours. They only grow while the soil is dark and wet, so water it again when it dries."],
+			["Hazel", "Carrots are quick. A couple of minutes and they're ready. One good watering is all a crop needs. Dry soil grows nothing."],
 			["Hazel", "No use standing here watching them. Follow the road east to the village and find Isla at the tavern. She runs the place, and she'll have work for you."],
 			["Hazel", "And if you pass the lake, old Tom usually has a spare fishing rod. I'll be in my meadow. Don't drown the carrots."],
 		],
@@ -477,7 +477,7 @@ const DIALOGUE := {
 			["Hazel", "Fine. Take my old hoe and watering can. I've got better ones."],
 			["Hazel", "And these seeds. Found a whole sack of them on my doorstep, years ago."],
 			["Hazel", "Never figured out who left it. They grow like nothing else on this island."],
-			["Hazel", "Dig, plant, water. Three hours in wet soil and you'll have carrots. Don't drown them."],
+			["Hazel", "Dig, plant, water once. A couple of minutes and you'll have carrots. Don't drown them."],
 		],
 		"do": ["finish:see_hazel", "tool:hoe", "tool:water", "tool:seeds", "seeds:carrot:6", "clue:seeds", "quest:first_harvest"],
 	},

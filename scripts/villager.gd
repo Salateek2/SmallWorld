@@ -94,7 +94,9 @@ func _ready() -> void:
 		_world = get_parent()
 		_clock = _world.get_node_or_null("DayNight")
 		if _clock:
-			_clock.new_day.connect(func(_day): snap())
+			_clock.new_day.connect(func(_day):
+				if _clock.slept: # if you're up, you'd see them jump: they just walk
+					snap())
 		snap.call_deferred() # once the map has built its walking grid
 
 

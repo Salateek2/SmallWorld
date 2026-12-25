@@ -129,10 +129,9 @@ func _bag_pages() -> Array:
 	for crop in Farm.CROP_TYPES:
 		var count: int = player.seeds.get(crop, 0)
 		if count > 0:
-			var data: Dictionary = Farm.CROP_DATA[crop]
 			seeds.append({"name": "%s seeds" % crop.capitalize(), "kind": "Seeds", "count": count,
 				"icon": Farm.crop_texture(crop, 0), "seed": crop,
-				"text": "Plant on dug soil and keep it watered.\nRipe in %d hours." % data["hours"]})
+				"text": "Plant on dug soil and water it once.\nRipe in %s." % Farm.time_text(Farm.grow_seconds(crop))})
 	return [{"name": "Bag", "icon": "basket.png",
 		"empty": ["Nothing here yet", "Harvest crops, catch fish, chop trees\nor pick what grows wild to fill your bag."],
 		"groups": [
